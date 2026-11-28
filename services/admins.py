@@ -1,5 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, Subquery
+from sqlalchemy import select
 import models
 import logging
 from fastapi_pagination.ext.sqlalchemy import apaginate
