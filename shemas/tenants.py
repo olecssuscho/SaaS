@@ -5,8 +5,7 @@ class TenantShema(BaseModel):
     name: str = Field(max_length=50)
 
 class TenantFilters(BaseModel):
-    model_config = {"extra": "forbid"}
 
     status: str | None = None
     plan: str | None = None
-    search: str | None = None
+    search: str | None = Field(default=None, max_length=50) # partial search for name e.t.c.
