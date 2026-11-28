@@ -6,7 +6,7 @@ class TenantsRESPONCES(BaseModel):
 
     id : int
     name : str
-    plane_id : int
-    subscription_status : int
+    plane : str
+    status : str
     current_period_end : datetime | None
     created_at : datetime
