@@ -3,12 +3,12 @@ from sqlalchemy import select
 import models
 import logging
 from fastapi_pagination.ext.sqlalchemy import apaginate
-from depends import get_role
+from depends import get_admin
 
 logger = logging.getLogger(__name__)
 
 async def get_tenants_services(status:str | None,plan:str | None,search:str | None,user:models.UserDB,db:AsyncSession):
-    await get_role(user,db)
+    await get_admin(user)
     stmt = (
     select(
         models.TenantDB.id,
@@ -38,7 +38,7 @@ async def get_tenants_services(status:str | None,plan:str | None,search:str | No
     return await apaginate(db,stmt)
 
 async def get_tenant_services(id:int,user:models.UserDB,db:AsyncSession):
-    await get_role(user,db)
+    await get_admin(user)
     stmt = (
     select(
         models.TenantDB.id,
