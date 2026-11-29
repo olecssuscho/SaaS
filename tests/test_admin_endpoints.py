@@ -1,7 +1,17 @@
 import pytest
-
+from auth import create_access_token
+from datetime import timedelta
 @pytest.mark.parametrize("token",["","ss"])
 def test_admin_not_work_due_to_problen_with_token(client,token):
+    tenant = client.post("/tenant/register", json={"name":"Test sd"},
+                              headers={"Authorization":f"Bearer {token}"})
+    assert tenant.status_code == 401
+
+def test_admin_not_work_due_to_fake_token(client):
+    token = create_access_token(
+        {"sub":"lelelel"},
+        timedelta(-1)
+    )
     tenant = client.post("/tenant/register", json={"name":"Test sd"},
                               headers={"Authorization":f"Bearer {token}"})
     assert tenant.status_code == 401
