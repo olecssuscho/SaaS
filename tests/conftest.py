@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import NullPool
 from database import Base
 from sqlalchemy.ext.asyncio import create_async_engine,async_sessionmaker
-from sqlalchemy import create_engine, insert, update
+from sqlalchemy import create_engine, delete, insert, update
 from depends import get_db
 from lim import limiter
 from main import app
@@ -82,3 +82,17 @@ def create_admin(client):
     admin_token = admin.json()["access_token"]
 
     return {"admin_token": admin_token}
+
+@pytest.fixture(scope="module")
+def add_tenants():
+    with sync_engine.begin() as conn:
+        # Plans: 1 -> Free, 2 -> Pro
+        # Statuses: 1 -> active, 2 -> trial, 5 -> expired
+        conn.execute(insert(models.TenantDB).values(name = "Acme Corp",plane_id = 1,subscription_status = 1))
+        conn.execute(insert(models.TenantDB).values(name = "Acme_Labs",plane_id = 2,subscription_status = 1))
+        conn.execute(insert(models.TenantDB).values(name = "Beta Inc",plane_id = 2,subscription_status = 5))
+        conn.execute(insert(models.TenantDB).values(name = "Gamma",plane_id = 1,subscription_status = 2))
+        conn.execute(insert(models.TenantDB).values(name = "Delta 50%",plane_id = 1,subscription_status = 1))
+    yield
+    with sync_engine.begin() as conn:
+        conn.execute(delete(models.TenantDB))
