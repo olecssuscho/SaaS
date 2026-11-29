@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import NullPool
 from database import Base
 from sqlalchemy.ext.asyncio import create_async_engine,async_sessionmaker
-from sqlalchemy import create_engine, insert
+from sqlalchemy import create_engine, insert, update
 from depends import get_db
 from lim import limiter
 from main import app
@@ -55,13 +55,30 @@ def client():
     with TestClient(app) as c:
         yield c 
 
+#simple user
 @pytest.fixture(autouse=True)
 def create_user(client):
     # now it will be one but futher at least 3 
     client.post("/user/register", json={"email": "owner@test.com", "password": "Mass#12345", "fullname": "Owner"})
 
-    first = client.post("/user/login", data={"username": "owner@test.com", "password": "Mass#12345"})
+    owner = client.post("/user/login", data={"username": "owner@test.com", "password": "Mass#12345"})
 
-    first_token = first.json()["access_token"]
+    owner_token = owner.json()["access_token"]
 
-    return {"first_token": first_token}
+    return {"owner_token": owner_token}
+
+#admin
+@pytest.fixture()
+def create_admin(client):
+    client.post("/user/register", json={"email": "admin@test.com", "password": "Mass#12345", "fullname": "Admin"})
+
+    with sync_engine.begin() as conn:
+        conn.execute(
+        update(models.UserDB).where(models.UserDB.email == "admin@test.com").values(global_role="admin")
+    )
+    
+    admin = client.post("/user/login", data={"username": "admin@test.com", "password": "Mass#12345"})
+
+    admin_token = admin.json()["access_token"]
+
+    return {"admin_token": admin_token}
