@@ -1,6 +1,6 @@
 import uuid
 import jwt
-from jwt.exceptions import PyJWKError,DecodeError
+from jwt.exceptions import PyJWTError
 from config import settings
 from passlib.context import CryptContext  
 from datetime import datetime,timedelta,timezone
@@ -35,9 +35,9 @@ def create_access_token(data:dict, expires_delta: timedelta = None)->str:
     to_encode.update({"exp":exp})
     return jwt.encode(to_encode,settings.SECRET_KEY,settings.ALGORITHM)
 
-def decode_token(token:str)->dict:
+def decode_token(token:str)->dict | None:
     try:
         payload = jwt.decode(token,settings.SECRET_KEY,settings.ALGORITHM)
         return payload
-    except PyJWKError,DecodeError:
+    except PyJWTError:
         return None
