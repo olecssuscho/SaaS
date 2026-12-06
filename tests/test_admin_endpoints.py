@@ -68,4 +68,9 @@ def test_pagination_page_out_of_range(client,create_admin,add_tenants):
     assert res.json()["page"] == 12
     assert res.json()["pages"] == 3
 
-    
+def test_pagination_page_out_of_minimum_range(client,create_admin,add_tenants):
+    res = client.get("/admin/tenants?page=-1&size=2",headers={"Authorization":f"Bearer {create_admin["admin_token"]}"})
+    assert res.status_code == 422
+    res = client.get("/admin/tenants?page=0&size=2",headers={"Authorization":f"Bearer {create_admin["admin_token"]}"})
+    assert res.status_code == 422
+ 
