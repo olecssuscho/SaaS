@@ -74,3 +74,10 @@ def test_pagination_page_out_of_minimum_range(client,create_admin,add_tenants):
     res = client.get("/admin/tenants?page=0&size=2",headers={"Authorization":f"Bearer {create_admin["admin_token"]}"})
     assert res.status_code == 422
  
+def test_pagination_page_out_of_size(client,create_admin,add_tenants):
+    res = client.get("/admin/tenants?page=1&size=-1",headers={"Authorization":f"Bearer {create_admin["admin_token"]}"})
+    assert res.status_code == 422
+    res = client.get("/admin/tenants?page=1&size=0",headers={"Authorization":f"Bearer {create_admin["admin_token"]}"})
+    assert res.status_code == 422
+    res = client.get("/admin/tenants?page=1&size=101",headers={"Authorization":f"Bearer {create_admin["admin_token"]}"})
+    assert res.status_code == 422
