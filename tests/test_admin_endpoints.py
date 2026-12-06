@@ -58,3 +58,14 @@ def test_pagination_size_param(client,create_admin,add_tenants,page,expected_nam
     assert res.json()["pages"] == 3
 
     assert [item["name"] for item in items] == expected_name
+
+def test_pagination_page_out_of_range(client,create_admin,add_tenants):
+    res = client.get("/admin/tenants?page=12&size=2",headers={"Authorization":f"Bearer {create_admin["admin_token"]}"})
+    assert res.status_code == 200
+    assert res.json()["items"] == []
+    assert res.json()["total"] == 5
+    assert res.json()["size"] == 2
+    assert res.json()["page"] == 12
+    assert res.json()["pages"] == 3
+
+    
