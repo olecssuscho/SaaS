@@ -21,6 +21,8 @@ jobs:
                     --health-retries 10
 
         env:
+            DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test_db
+            SECRET_KEY: ${{vars.SECRET_KEY}}
             ACCESS_TOKEN_TIME_MINUTES: 15
             REFRESH_TOKEN_TIME_DAYS: 30
             ABS_DAY_LIFE: 90
