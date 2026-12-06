@@ -38,3 +38,23 @@ def test_admin_response_200(client,create_admin,add_tenants):
 def test_admin_response_403(client,create_user):
     res = client.get("/admin/tenants",headers={"Authorization":f"Bearer {create_user["owner_token"]}"})
     assert res.status_code == 403
+
+@pytest.mark.parametrize(
+    "page, expected_name",
+    [
+        (1,["Acme Corp","Acme_Labs"]),
+        (2,["Beta Inc","Gamma"]),
+        (3,["Delta 50%"])
+    ])
+def test_pagination_size_param(client,create_admin,add_tenants,page,expected_name):
+    res = client.get(f"/admin/tenants?page={page}&size=2",headers={"Authorization":f"Bearer {create_admin["admin_token"]}"})
+    assert res.status_code == 200
+
+    items = res.json()["items"]
+
+    assert res.json()["total"] == 5
+    assert res.json()["size"] == 2
+    assert res.json()["page"] == page
+    assert res.json()["pages"] == 3
+
+    assert [item["name"] for item in items] == expected_name
