@@ -30,10 +30,19 @@ def test_admin_response_200(client,create_admin,add_tenants):
     assert "Gamma" in items[3]["name"]
     assert "Delta 50%" in items[4]["name"]
 
+    names = []
     for item in items:
         assert isinstance(item,dict)
         assert item["id"] is not None
         assert "name" in item
+        names.append(item["name"])
+
+    assert "Acme Corp" == names[0]
+    assert "Acme_Labs" == names[1]
+    assert "Beta Inc" == names[2]
+    assert "Gamma" == names[3]
+    assert "Delta 50%" == names[4]
+
 
 def test_admin_response_403(client,create_user):
     res = client.get("/admin/tenants",headers={"Authorization":f"Bearer {create_user["owner_token"]}"})
