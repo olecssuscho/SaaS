@@ -83,7 +83,7 @@ def create_admin(client):
 
     return {"admin_token": admin_token}
 
-@pytest.fixture(scope="module")
+@pytest.fixture()
 def add_tenants():
     with sync_engine.begin() as conn:
         # Plans: 1 -> Free, 2 -> Pro
