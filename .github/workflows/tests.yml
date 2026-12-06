@@ -7,7 +7,7 @@ jobs:
 
         services:
             postgres:
-                image: postgres-16
+                image: postgres:16
                 ports:
                     - 5432:5432
                 env:
@@ -24,6 +24,7 @@ jobs:
             ACCESS_TOKEN_TIME_MINUTES: 15
             REFRESH_TOKEN_TIME_DAYS: 30
             ABS_DAY_LIFE: 90
+            ALGORITHM: HS256
 
         steps:
             - uses: actions/checkout@v4
