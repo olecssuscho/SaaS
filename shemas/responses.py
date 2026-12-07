@@ -20,5 +20,4 @@ class UserTenantsRESPONCES(BaseModel):
     plan : str 
     status : str 
     current_period_end : datetime | None
-    created_at : datetime
     role : TenantRole

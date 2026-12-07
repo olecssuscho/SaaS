@@ -89,7 +89,6 @@ async def get_tenants_services(plan: str| None,status: str| None,search: str| No
         models.PlanDB.name.label("plan"),
         models.StatusDB.name.label("status"),
         models.TenantDB.current_period_end,
-        models.TenantDB.created_at,
         models.TenantMembershipDB.tenant_role.label("role")
     )
     .join(models.PlanDB, models.PlanDB.id == models.TenantDB.plane_id)
