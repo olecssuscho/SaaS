@@ -1,6 +1,6 @@
 import logging
 from fastapi import FastAPI
-from routers import users,tenants,admin
+from routers import admins, users, tenants
 from lim import limiter
 from slowapi.middleware import SlowAPIMiddleware
 from slowapi.errors import RateLimitExceeded
@@ -15,7 +15,7 @@ add_pagination(app)
 
 app.include_router(users.router)
 app.include_router(tenants.router)
-app.include_router(admin.router)
+app.include_router(admins.router)
 
 add_pagination(app)
 app.state.limiter = limiter
