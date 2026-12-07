@@ -74,3 +74,21 @@ def test_get_empty_list(client,create_user):
     assert tenant.status_code == 200
 
     assert len(tenant.json()["items"]) == 0
+
+def test_get_user_see_all_tenants(client,create_user):
+    owner_org_1 = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org_1.status_code == 200
+
+    owner_org_2 = client.post("/tenant/register",json={"name":"Also_owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org_2.status_code == 200
+
+    tenants = client.get("/tenant/tenants",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert tenants.status_code == 200
+
+    items = tenants.json()["items"]
+
+    expected_names = ["Owner_org","Also_owner_org"]
+    
+    assert len(items) == 2
+
+    assert [item["name"] for item in items] == expected_names
