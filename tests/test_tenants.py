@@ -64,3 +64,7 @@ def test_exception(client,create_user):
     
     assert len(tenants) == 0
     assert len(members) == 0
+
+def test_get_response_401(client):
+    tenant = client.get("/tenant/tenants",headers={"Authorization":f"Bearer ss"})
+    assert tenant.status_code == 401
