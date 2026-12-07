@@ -68,3 +68,9 @@ def test_exception(client,create_user):
 def test_get_response_401(client):
     tenant = client.get("/tenant/tenants",headers={"Authorization":f"Bearer ss"})
     assert tenant.status_code == 401
+
+def test_get_empty_list(client,create_user):
+    tenant = client.get("/tenant/tenants",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert tenant.status_code == 200
+
+    assert len(tenant.json()["items"]) == 0
