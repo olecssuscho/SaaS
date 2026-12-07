@@ -6,6 +6,7 @@ import models
 from shemas import roles
 import logging
 from sqlalchemy.exc import SQLAlchemyError,IntegrityError
+from fastapi_pagination.ext.sqlalchemy import apaginate
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +15,11 @@ def calc_period_end(plan: models.PlanDB, now: datetime):
         return None
     return now + timedelta(days=plan.period_days)
 
+async def member_of_tenant(user:models.UserDB,db:AsyncSession):
+    result = await db.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.user_id == user.id))
+    member = result.scalars()
+    return member
+        
 async def find_plan(db:AsyncSession,name:str = "Free"):
     result = await db.execute(select(models.PlanDB).where(models.PlanDB.name == name, models.PlanDB.is_active.is_(True)))
     plan_db = result.scalar_one_or_none()
@@ -75,4 +81,31 @@ async def register_tenant_services(tenant:models.TenantDB,user:models.UserDB,db:
         logger.exception(f"Something went wrong: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Internal server error")
 
+async def get_tenants_services(plan: str| None,status: str| None,search: str| None,user:models.UserDB, db:AsyncSession):
+    stmt = (
+    select(
+        models.TenantDB.id,
+        models.TenantDB.name,
+        models.PlanDB.name.label("plan"),
+        models.StatusDB.name.label("status"),
+        models.TenantDB.current_period_end,
+        models.TenantDB.created_at,
+        models.TenantMembershipDB.tenant_role.label("role")
+    )
+    .join(models.PlanDB, models.PlanDB.id == models.TenantDB.plane_id)
+    .join(models.StatusDB, models.StatusDB.id == models.TenantDB.subscription_status)
+    .join(models.TenantMembershipDB, models.TenantMembershipDB.user_id == user.id)
+    .order_by(models.TenantDB.id)
+    )
+    if plan is not None:
+        stmt = stmt.where(models.PlanDB.name == plan)
+    if plan is not None:
+        stmt = stmt.where(models.StatusDB.name == status)
+    if search is not None:
+        escaped = (
+            search.replace("\\","\\\\").replace("_","\\_").replace("%","\\%")
+        )
+        stmt = stmt.where(models.TenantDB.name.ilike(f"%{escaped}%",escape="\\"))
 
+    logger.info(f"Someone: {user.email} have tried to get tenants")
+    return await apaginate(db,stmt)
