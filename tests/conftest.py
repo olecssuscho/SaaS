@@ -60,12 +60,16 @@ def client():
 def create_user(client):
     # now it will be one but futher at least 3 
     client.post("/user/register", json={"email": "owner@test.com", "password": "Mass#12345", "fullname": "Owner"})
+    client.post("/user/register", json={"email": "editor@test.com", "password": "Mass#12345", "fullname": "Editor"})
 
     owner = client.post("/user/login", data={"username": "owner@test.com", "password": "Mass#12345"})
+    editor = client.post("/user/login", data={"username": "editor@test.com", "password": "Mass#12345"})
 
     owner_token = owner.json()["access_token"]
+    editor_token = editor.json()["access_token"]
 
-    return {"owner_token": owner_token}
+    return {"owner_token": owner_token,
+            "editor_token": editor_token}
 
 #admin
 @pytest.fixture()
