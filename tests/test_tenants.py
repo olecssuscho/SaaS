@@ -125,4 +125,12 @@ def test_pagination_page_out_of_size(client,create_user):
     assert res.status_code == 422
     res = client.get("/tenant/tenants?page=1&size=101",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
     assert res.status_code == 422
-    
+
+def test_pagination_page_out_of_range_of_pages(client,create_user):
+    res = client.get("/tenant/tenants?page=12&size=2",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert res.status_code == 200
+    assert res.json()["items"] == []
+    assert res.json()["total"] == 0
+    assert res.json()["size"] == 2
+    assert res.json()["page"] == 12
+    assert res.json()["pages"] == 0  
