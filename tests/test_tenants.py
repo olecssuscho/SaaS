@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import pytest
 from sqlalchemy import insert, select
 from unittest.mock import patch
 from sqlalchemy.exc import SQLAlchemyError
@@ -133,4 +134,35 @@ def test_pagination_page_out_of_range_of_pages(client,create_user):
     assert res.json()["total"] == 0
     assert res.json()["size"] == 2
     assert res.json()["page"] == 12
-    assert res.json()["pages"] == 0  
+    assert res.json()["pages"] == 0
+
+@pytest.mark.parametrize(
+    "page, expected_name",
+    [
+        (1,["Acme Corp","Acme_Labs"]),
+        (2,["Beta Inc","Gamma"]),
+        (3,["Delta 50%"])
+    ])
+def test_pagination_size_param(client,create_user,page,expected_name):
+    owner_org_1 = client.post("/tenant/register",json={"name":"Acme Corp"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org_1.status_code == 200
+    owner_org_2 = client.post("/tenant/register",json={"name":"Acme_Labs"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org_2.status_code == 200
+    owner_org_3 = client.post("/tenant/register",json={"name":"Beta Inc"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org_3.status_code == 200
+    owner_org_4 = client.post("/tenant/register",json={"name":"Gamma"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org_4.status_code == 200
+    owner_org_5 = client.post("/tenant/register",json={"name":"Delta 50%"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org_5.status_code == 200
+    
+    res = client.get(f"/tenant/tenants?page={page}&size=2",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert res.status_code == 200
+
+    items = res.json()["items"]
+
+    assert res.json()["total"] == 5
+    assert res.json()["size"] == 2
+    assert res.json()["page"] == page
+    assert res.json()["pages"] == 3
+
+    assert [item["name"] for item in items] == expected_name  
