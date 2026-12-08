@@ -166,3 +166,27 @@ def test_pagination_size_param(client,create_user,page,expected_name):
     assert res.json()["pages"] == 3
 
     assert [item["name"] for item in items] == expected_name  
+
+@pytest.mark.parametrize(
+    "expected_name, search, expected_search",
+    [
+        (["Acme Corp","Acme_Labs"],"s","Acme_Labs"),
+        (["Beta Inc","Gamma"],"e","Beta Inc"),
+        (["Delta 50%"],"50%","Delta 50%")
+    ])
+def test_pagination_search(client,create_user,expected_name,expected_search,search):
+    statuses = []
+
+    for name in expected_name:
+        req = client.post("/tenant/register",json={"name":f"{name}"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+        statuses.append(req.status_code)
+    
+    for status in statuses:
+        assert status == 200
+    
+    res = client.get(f"/tenant/tenants?page=1&size=2&search={search}",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert res.status_code == 200
+
+    items = res.json()["items"]
+
+    assert items[0]["name"] == expected_search  
