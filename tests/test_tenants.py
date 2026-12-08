@@ -111,5 +111,12 @@ def test_user_user_A_does_not_see_tenants_of_user_B(client,create_user):
     assert tenants_of_editor.status_code == 200
     assert len(tenants_of_editor.json()["items"]) == 1 
     assert tenants_of_editor.json()["items"][0]["name"] == expected_names[1]
-    
+
+def test_pagination_page_out_of_minimum_page(client,create_user):
+    res = client.get("/tenant/tenants?page=-1&size=2",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert res.status_code == 422
+    res = client.get("/tenant/tenants?page=0&size=2",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert res.status_code == 422
+ 
+
     
