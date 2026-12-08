@@ -90,3 +90,18 @@ def test_pagination_page_out_of_size(client,create_admin,add_tenants):
     assert res.status_code == 422
     res = client.get("/admin/tenants?page=1&size=101",headers={"Authorization":f"Bearer {create_admin["admin_token"]}"})
     assert res.status_code == 422
+
+@pytest.mark.parametrize(
+    "search, expected_search",
+    [
+        ("s","Acme_Labs"), #Acme Corp,Acme_Labs
+        ("i","Beta Inc"),#Beta Inc,Gamma
+        ("50%","Delta 50%")#Delta 50%
+    ])
+def test_pagination_search(client,create_admin,add_tenants,expected_search,search):   
+    res = client.get(f"/admin/tenants?page=1&size=2&search={search}",headers={"Authorization":f"Bearer {create_admin['admin_token']}"})
+    assert res.status_code == 200
+
+    items = res.json()["items"]
+
+    assert items[0]["name"] == expected_search  
