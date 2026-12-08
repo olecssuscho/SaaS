@@ -118,5 +118,11 @@ def test_pagination_page_out_of_minimum_page(client,create_user):
     res = client.get("/tenant/tenants?page=0&size=2",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
     assert res.status_code == 422
  
-
+def test_pagination_page_out_of_size(client,create_user):
+    res = client.get("/tenant/tenants?page=1&size=-1",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert res.status_code == 422
+    res = client.get("/tenant/tenants?page=1&size=0",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert res.status_code == 422
+    res = client.get("/tenant/tenants?page=1&size=101",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert res.status_code == 422
     
