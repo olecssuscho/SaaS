@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException,status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import and_, select
 import models
 from shemas import roles
 import logging
@@ -93,12 +93,13 @@ async def get_tenants_services(plan: str| None,status: str| None,search: str| No
     )
     .join(models.PlanDB, models.PlanDB.id == models.TenantDB.plane_id)
     .join(models.StatusDB, models.StatusDB.id == models.TenantDB.subscription_status)
-    .join(models.TenantMembershipDB, models.TenantMembershipDB.user_id == user.id)
+    .join(models.TenantMembershipDB, 
+          and_(models.TenantMembershipDB.user_id == user.id,models.TenantMembershipDB.tenant_id == models.TenantDB.id)) # forgot about joining condition
     .order_by(models.TenantDB.id)
     )
     if plan is not None:
         stmt = stmt.where(models.PlanDB.name == plan)
-    if plan is not None:
+    if status is not None:
         stmt = stmt.where(models.StatusDB.name == status)
     if search is not None:
         escaped = (
