@@ -92,3 +92,24 @@ def test_get_user_see_all_tenants(client,create_user):
     assert len(items) == 2
 
     assert [item["name"] for item in items] == expected_names
+
+def test_user_user_A_does_not_see_tenants_of_user_B(client,create_user):
+    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org.status_code == 200
+
+    editor_org = client.post("/tenant/register",json={"name":"Editor_org"},headers={"Authorization":f"Bearer {create_user['editor_token']}"})
+    assert editor_org.status_code == 200    
+
+    expected_names = ["Owner_org","Editor_org"]
+
+    tenants_of_owner = client.get("/tenant/tenants",headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert tenants_of_owner.status_code == 200
+    assert len(tenants_of_owner.json()["items"]) == 1 
+    assert tenants_of_owner.json()["items"][0]["name"] == expected_names[0]
+    
+    tenants_of_editor = client.get("/tenant/tenants",headers={"Authorization":f"Bearer {create_user['editor_token']}"})
+    assert tenants_of_editor.status_code == 200
+    assert len(tenants_of_editor.json()["items"]) == 1 
+    assert tenants_of_editor.json()["items"][0]["name"] == expected_names[1]
+    
+    
