@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi_pagination import Page
 from services.tenants import (
     register_tenant_services,
-    get_tenants_services)
+    get_tenants_services,
+    add_tenant_member_services)
 
 router = APIRouter(prefix="/tenant",tags=["Tenants"])
 
@@ -19,3 +20,7 @@ async def register_tenant(tenant:TenantShema,user:UserMODELS = Depends(get_curre
 @router.get("/tenants", response_model=Page[UserTenantsRESPONCES])
 async def get_tenants(filters: Annotated[TenantFilters, Query()],user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
     return await get_tenants_services(filters.plan,filters.status,filters.search,user,db)
+
+@router.post("/tenant/{tenant_id}/members")
+async def add_tenant_member(tenant_id:int,member:str,user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
+    return await add_tenant_member_services(tenant_id,member,user,db)
