@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException,status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import and_, select
+from sqlalchemy import and_, select, func
 import models
 from shemas import roles
 import logging
@@ -109,3 +109,47 @@ async def get_tenants_services(plan: str| None,status: str| None,search: str| No
 
     logger.info(f"Someone: {user.email} have tried to get tenants")
     return await apaginate(db,stmt)
+
+async def add_tenant_member_services(tenant_id:int,member:str,user:models.UserDB,db:AsyncSession):
+    try:
+        tenant = await db.execute(select(models.TenantDB).where(models.TenantDB.id == tenant_id))
+        tenant_db = tenant.scalar_one_or_none()
+        if not tenant_db:
+            logger.warning(f"Someone {user.email} have tried to add member: {member} to a non existed tenant")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist")
+
+        u = await db.execute(select(models.UserDB).where(models.UserDB.email == member))
+        u_db = u.scalar_one_or_none()
+        if not u_db:
+            logger.warning(f"Someone {user.email} have tried to add member: {member}, but member does not exist")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not exist")
+
+        m = await db.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.user_id == u_db.id, models.TenantMembershipDB.tenant_id == tenant_db.id))
+        m_db = m.scalar_one_or_none()
+        if m_db:
+            logger.warning(f"Someone {user.email} have tried to add member: {u_db.email}, but member alredy was in tenant")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Member alredy was in tenant")
+
+        plan_member = await db.execute(select(models.PlanDB.max_members).where(models.PlanDB.id == tenant_db.plane_id))
+        max_member = plan_member.scalar()
+
+        stmt = await db.execute(select(func.count(models.TenantMembershipDB.id)).select_from(models.TenantMembershipDB)
+                .where(models.TenantMembershipDB.tenant_id == tenant_db.id))
+        c_of_m = stmt.scalar()
+
+        if c_of_m >= max_member:
+            logger.warning(f"Someone {user.email} have tried to add member: {u_db.email}, but membership was alredy full")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Membership was alredy full")
+
+        member = models.TenantMembershipDB(tenant_id = tenant_db.id, user_id = u_db.id, tenant_role = roles.TenantRole.member)
+        db.add(member)
+        logger.info(f"User {user.email} have added new member {u_db.email} to tenant {tenant_db.id}")
+        await db.commit()
+    except IndentationError as e:
+        logger.exception(f"Something went wrong: {e}")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Name was used")
+    except (ValueError,SQLAlchemyError) as e:
+        await db.rollback()
+        logger.exception(f"Something went wrong: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Internal server error")
+
