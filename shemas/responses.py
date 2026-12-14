@@ -1,8 +1,9 @@
 from datetime import datetime
+from fastapi import Response
 from pydantic import BaseModel,ConfigDict
 from shemas.roles import TenantRole
 
-class AdminTenantsRESPONCES(BaseModel):
+class AdminTenantsRESPONSES(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id : int
@@ -12,7 +13,7 @@ class AdminTenantsRESPONCES(BaseModel):
     current_period_end : datetime | None
     created_at : datetime
 
-class UserTenantsRESPONCES(BaseModel):
+class UserTenantsRESPONSES(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id : int
