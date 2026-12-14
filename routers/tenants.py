@@ -2,6 +2,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from shemas.tenants import TenantFilters, TenantShema
 from shemas.users import UserMODELS
+from shemas.member import MemberMODELS
 from shemas.responses import UserTenantsRESPONSES
 from depends import get_current_user, get_db
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +22,6 @@ async def register_tenant(tenant:TenantShema,user:UserMODELS = Depends(get_curre
 async def get_tenants(filters: Annotated[TenantFilters, Query()],user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
     return await get_tenants_services(filters.plan,filters.status,filters.search,user,db)
 
-@router.post("/tenant/{tenant_id}/members")
-async def add_tenant_member(tenant_id:int,member:str,user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
-    return await add_tenant_member_services(tenant_id,member,user,db)
+@router.post("/{tenant_id}/members")
+async def add_tenant_member(tenant_id:int,member:MemberMODELS,user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
+    return await add_tenant_member_services(tenant_id,member.member_email,user,db)
