@@ -66,3 +66,20 @@ def test_non_exist_user_return_404(client,create_user):
     added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"meme@test.com"},
                                headers={"Authorization":f"Bearer {create_user['owner_token']}"})
     assert added_member.status_code == 404
+
+def test_add_role_condition(client,create_user):
+    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org.status_code == 200
+    tenant_id = owner_org.json()["id"]
+
+    # upgrade plan so the tenant can have more than one member
+    with sync_engine.begin() as conn:
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+
+    added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
+                               headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert added_member.status_code == 201
+
+    not_added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
+                               headers={"Authorization":f"Bearer {create_user['member_token']}"})
+    assert not_added_member.status_code == 403
