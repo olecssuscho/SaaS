@@ -1,6 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from datetime import timedelta
+from unittest.mock import patch
+from sqlalchemy.exc import SQLAlchemyError
 import pytest
 from sqlalchemy import select, and_, update
 from conftest import sync_engine
@@ -241,3 +243,16 @@ def test_add_member_concurrent(client, create_user):
     c = sorted(r.status_code for r in results)
     assert c == [201,409]
 
+def test_add_exception(client,create_user):
+    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})       
+    assert owner_org.status_code == 200
+    tenant_id = owner_org.json()["id"]
+
+    # upgrade plan so the tenant can have more than one member
+    with sync_engine.begin() as conn:
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+    
+    with patch("services.tenants.AsyncSession.commit",side_effect=SQLAlchemyError(".")):
+        added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
+                                       headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert added_member.status_code == 500
