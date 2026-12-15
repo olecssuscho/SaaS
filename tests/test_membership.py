@@ -192,3 +192,27 @@ def test_tenat_or_user_does_not_exist(client,create_user):
     wrong_user = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member_that_does_not_exist@test.com"},
                                    headers={"Authorization":f"Bearer {create_user['owner_token']}"})
     assert wrong_user.status_code == 404
+
+def test_member_exist(client,create_user):
+    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org.status_code == 200
+    tenant_id = owner_org.json()["id"]
+    
+    # upgrade plan so the tenant can have more than one member
+    with sync_engine.begin() as conn:
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+
+    added_user = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
+                                   headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert added_user.status_code == 201
+
+    existed_user = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
+                                       headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert existed_user.status_code == 409
+
+    with sync_engine.begin() as conn:
+        users_of_tenant = conn.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.tenant_id == tenant_id)).all() 
+
+    assert len(users_of_tenant) == 2 
+    assert users_of_tenant[0].tenant_role == "owner"
+    assert users_of_tenant[1].tenant_role == "member"
