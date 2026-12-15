@@ -3,8 +3,8 @@ from auth import decode_token
 from database import Async_Session
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from shemas.roles import GlobalRole
+from sqlalchemy import and_, select
+from shemas.roles import GlobalRole, TenantRole
 import models
 from models.users import UserDB 
 import logging
@@ -33,9 +33,20 @@ async def get_current_user(token:str = Depends(user_schema),db:AsyncSession = De
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User with that credentials no found")
         return user
 
-async def get_admin(user:models.UserDB):
+async def get_admin_global(user:models.UserDB):
     if user.global_role != GlobalRole.admin:
-        logger.warning(f"User: {user.email} with {user.global_role} role tried to use admin endpoint")
+        logger.warning(f"User: {user.email} with {user.global_role} role tried to use global admin endpoint")
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not allowed")
-    logger.info(f"User: {user.email} using admin endpoint")
+    logger.info(f"User: {user.email} using global admin endpoint")
+    return True
+
+async def get_owner_admin_tenant(user:models.UserDB, tenant_id:int, db:AsyncSession):
+    stmt = await db.execute(select(models.TenantMembershipDB).where(and_(models.TenantMembershipDB.user_id == user.id,
+                                                                        models.TenantMembershipDB.tenant_id == tenant_id)))
+    member_db = stmt.scalar_one_or_none()
+    tenant_role = member_db.tenant_role
+    if tenant_role not in (TenantRole.admin, TenantRole.owner):
+        logger.warning(f"User: {user.email} with {member_db.tenant_role} role tried to use owner/admin endpoint")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not allowed")
+    logger.info(f"User: {user.email} using owner/admin endpoint")
     return True
