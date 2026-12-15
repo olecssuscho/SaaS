@@ -48,3 +48,8 @@ def test_token(client,create_user,token,expected_answer):
     added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
                                headers={"Authorization":f"Bearer {token}"})
     assert added_member.status_code == expected_answer
+
+def test_non_exist_tenant_return_404(client,create_user):
+    added_member = client.post("/tenant/0/members",json={"member_email":"member@test.com"},
+                               headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert added_member.status_code == 404
