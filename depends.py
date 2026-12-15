@@ -4,7 +4,7 @@ from database import Async_Session
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, select
-from shemas.roles import GlobalRole, TenantRole
+from schemas.roles import GlobalRole, TenantRole
 import models
 from models.users import UserDB 
 import logging
@@ -53,4 +53,4 @@ async def get_owner_admin_tenant(user:models.UserDB, tenant_id:int, db:AsyncSess
         logger.warning(f"User: {user.email} with {member_db.tenant_role} role tried to use owner/admin endpoint")
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not allowed")
     logger.info(f"User: {user.email} using owner/admin endpoint")
-    return True
+    return tenant_role

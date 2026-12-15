@@ -1,9 +1,9 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from fastapi_pagination import Page
-from shemas.responses import AdminTenantsRESPONSES
-from shemas.users import UserMODELS
-from shemas.tenants import TenantFilters
+from schemas.responses import AdminTenantsRESPONSES
+from schemas.users import UserMODELS
+from schemas.tenants import TenantFilters
 from depends import get_current_user, get_db
 from sqlalchemy.ext.asyncio import AsyncSession
 from services.admins import (

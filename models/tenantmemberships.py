@@ -2,7 +2,7 @@ from datetime import datetime,timezone
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import DateTime, ForeignKey, UniqueConstraint, Enum
 from database import Base
-from shemas.roles import TenantRole
+from schemas.roles import TenantRole
 
 class TenantMembershipDB(Base):
 

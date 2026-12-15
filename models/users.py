@@ -2,7 +2,7 @@ from datetime import datetime,timezone
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import DateTime, Enum
 from database import Base
-from shemas.roles import GlobalRole
+from schemas.roles import GlobalRole
 
 class UserDB(Base):
 
