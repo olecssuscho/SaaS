@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from datetime import timedelta
 import pytest
 from sqlalchemy import select, and_, update
@@ -216,3 +218,26 @@ def test_member_exist(client,create_user):
     assert len(users_of_tenant) == 2 
     assert users_of_tenant[0].tenant_role == "owner"
     assert users_of_tenant[1].tenant_role == "member"
+
+def test_add_member_concurrent(client, create_user):
+    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org.status_code == 200
+    tenant_id = owner_org.json()["id"]
+    
+    # upgrade plan so the tenant can have more than one member
+    with sync_engine.begin() as conn:
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+
+    barrier = Barrier(2)
+
+    def add_members():
+        barrier.wait()
+        return client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(add_members) for _ in range(2)]
+        results = [f.result() for f in futures]
+
+    c = sorted(r.status_code for r in results)
+    assert c == [201,409]
+
