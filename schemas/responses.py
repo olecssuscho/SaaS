@@ -1,7 +1,6 @@
 from datetime import datetime
-from fastapi import Response
 from pydantic import BaseModel,ConfigDict
-from shemas.roles import TenantRole
+from schemas.roles import TenantRole
 
 class AdminTenantsRESPONSES(BaseModel):
     model_config = ConfigDict(from_attributes=True)
