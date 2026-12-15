@@ -159,7 +159,7 @@ async def add_tenant_member_services(tenant_id:int,member:str,user:models.UserDB
                         media_type="application/json")
     except IntegrityError as e:
         logger.exception(f"Something went wrong: {e}")
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Name was used")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Already a member")
     except (ValueError,SQLAlchemyError) as e:
         await db.rollback()
         logger.exception(f"Something went wrong: {e}")
