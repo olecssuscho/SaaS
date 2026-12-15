@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException,status
-from fastapi import Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, select, func
 import models
@@ -150,11 +150,13 @@ async def add_tenant_member_services(tenant_id:int,member:str,user:models.UserDB
         db.add(member)
         email_response = u_db.email
         tenant_id_response = tenant_db.id
+        member_id = u_db.id
         logger.info(f"User {user.email} have added new member {u_db.email} to tenant {tenant_db.id}")
         await db.commit()
-        return Response(content=f"User {email_response} was successfully added to tenant {tenant_id_response}",
+        return JSONResponse(content={"Message":f"User {email_response} was successfully added to tenant {tenant_id_response}",
+                                     "User id":f"{member_id}"},
                         status_code=status.HTTP_201_CREATED,
-                        media_type="text/plain")
+                        media_type="application/json")
     except IndentationError as e:
         logger.exception(f"Something went wrong: {e}")
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Name was used")
