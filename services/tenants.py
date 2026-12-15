@@ -4,6 +4,7 @@ from fastapi import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import and_, select, func
 import models
+from depends import get_owner_admin_tenant
 from shemas import roles
 import logging
 from sqlalchemy.exc import SQLAlchemyError,IntegrityError
@@ -118,6 +119,9 @@ async def add_tenant_member_services(tenant_id:int,member:str,user:models.UserDB
         if not tenant_db:
             logger.warning(f"Someone {user.email} have tried to add member: {member} to a non existed tenant")
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist")
+
+        #get role of user who add member
+        await get_owner_admin_tenant(user,tenant_db.id,db)
 
         u = await db.execute(select(models.UserDB).where(models.UserDB.email == member))
         u_db = u.scalar_one_or_none()
