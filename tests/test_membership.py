@@ -96,7 +96,6 @@ def test_admin_cannot_add_member_to_other_tenant(client,create_user):
         conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_1_id).values(plane_id=2))
         conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_2_id).values(plane_id=2))
 
-
     added_member_1 = client.post(f"/tenant/{tenant_1_id}/members",json={"member_email":"member@test.com"},
                            headers={"Authorization":f"Bearer {create_user['owner_token']}"})
     assert added_member_1.status_code == 201
@@ -133,3 +132,33 @@ def test_admin_cannot_add_member_to_other_tenant(client,create_user):
                                    headers={"Authorization":f"Bearer {member2_token}"})
     assert added_tenant_4.status_code == 201
 
+def test_member_of_one_tenant_does_not_exist_in_other(client,create_user):
+    owner_org_1 = client.post("/tenant/register",json={"name":"Owner_org_1"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org_1.status_code == 200
+    tenant_1_id = owner_org_1.json()["id"]
+    owner_org_2 = client.post("/tenant/register",json={"name":"Owner_org_2"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert owner_org_2.status_code == 200
+    tenant_2_id = owner_org_2.json()["id"]
+    # upgrade plan so the tenant can have more than one member
+    with sync_engine.begin() as conn:
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_1_id).values(plane_id=2))
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_2_id).values(plane_id=2))
+
+    added_member_1 = client.post(f"/tenant/{tenant_1_id}/members",json={"member_email":"member@test.com"},
+                           headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert added_member_1.status_code == 201
+
+    added_member_2 = client.post(f"/tenant/{tenant_2_id}/members",json={"member_email":"editor@test.com"},
+                           headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    assert added_member_2.status_code == 201
+
+    with sync_engine.begin() as conn:
+        users_of_tenant_1 = conn.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.tenant_id == tenant_1_id)).all()
+        users_of_tenant_2 = conn.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.tenant_id == tenant_2_id)).all()
+
+    assert users_of_tenant_1 != users_of_tenant_2
+    assert users_of_tenant_1[0].tenant_role == "owner"
+    assert users_of_tenant_2[0].tenant_role == "owner"
+    assert users_of_tenant_1[1].tenant_role == "member"
+    assert users_of_tenant_2[1].tenant_role == "member"
+    assert users_of_tenant_1[1].user_id != users_of_tenant_2[1].user_id
