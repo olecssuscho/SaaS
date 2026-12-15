@@ -157,7 +157,7 @@ async def add_tenant_member_services(tenant_id:int,member:str,user:models.UserDB
                                      "User id":f"{member_id}"},
                         status_code=status.HTTP_201_CREATED,
                         media_type="application/json")
-    except IndentationError as e:
+    except IntegrityError as e:
         logger.exception(f"Something went wrong: {e}")
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Name was used")
     except (ValueError,SQLAlchemyError) as e:
