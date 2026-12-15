@@ -44,6 +44,10 @@ async def get_owner_admin_tenant(user:models.UserDB, tenant_id:int, db:AsyncSess
     stmt = await db.execute(select(models.TenantMembershipDB).where(and_(models.TenantMembershipDB.user_id == user.id,
                                                                         models.TenantMembershipDB.tenant_id == tenant_id)))
     member_db = stmt.scalar_one_or_none()
+    if not member_db:
+        logger.warning(f"User: {user.email} are not member of {tenant_id}")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not member")
+            
     tenant_role = member_db.tenant_role
     if tenant_role not in (TenantRole.admin, TenantRole.owner):
         logger.warning(f"User: {user.email} with {member_db.tenant_role} role tried to use owner/admin endpoint")
