@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import NullPool
 from database import Base
 from sqlalchemy.ext.asyncio import create_async_engine,async_sessionmaker
-from sqlalchemy import create_engine, delete, insert, update
+from sqlalchemy import create_engine, delete, insert, select, update
 from depends import get_db
 from lim import limiter
 from main import app
@@ -25,6 +25,7 @@ async def override_db():
 @pytest.fixture(scope="session",autouse=True)
 def prepare_tables():
     now = datetime.now(timezone.utc)
+    Base.metadata.drop_all(bind=sync_engine)
     Base.metadata.create_all(bind=sync_engine)
     with sync_engine.begin() as conn:
         conn.execute(insert(models.PlanDB).values(name ="Free",price_cents = 0,max_links = 50,max_clicks_per_month=1000,max_members = 1,analytics_retention_days = 30,allow_custom_domain = False,allow_api = False,is_active=True,period_days = None,created_at = now))
@@ -94,13 +95,13 @@ def create_admin(client):
 @pytest.fixture()
 def add_tenants():
     with sync_engine.begin() as conn:
-        # Plans: 1 -> Free, 2 -> Pro
-        # Statuses: 1 -> active, 2 -> trial, 5 -> expired
-        conn.execute(insert(models.TenantDB).values(name = "Acme Corp",plane_id = 1,subscription_status = 1))
-        conn.execute(insert(models.TenantDB).values(name = "Acme_Labs",plane_id = 2,subscription_status = 1))
-        conn.execute(insert(models.TenantDB).values(name = "Beta Inc",plane_id = 2,subscription_status = 5))
-        conn.execute(insert(models.TenantDB).values(name = "Gamma",plane_id = 1,subscription_status = 2))
-        conn.execute(insert(models.TenantDB).values(name = "Delta 50%",plane_id = 1,subscription_status = 1))
-    yield
-    with sync_engine.begin() as conn:
-        conn.execute(delete(models.TenantDB))
+        active = conn.execute(select(models.StatusDB.id).where(models.StatusDB.name == "active")).scalar_one()
+        trial = conn.execute(select(models.StatusDB.id).where(models.StatusDB.name == "trial")).scalar_one()
+        expired = conn.execute(select(models.StatusDB.id).where(models.StatusDB.name == "expired")).scalar_one()
+        pro = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
+        free = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Free")).scalar_one()
+        conn.execute(insert(models.TenantDB).values(name = "Acme Corp",plane_id = free,subscription_status = active))
+        conn.execute(insert(models.TenantDB).values(name = "Acme_Labs",plane_id = pro,subscription_status = active))
+        conn.execute(insert(models.TenantDB).values(name = "Beta Inc",plane_id = pro,subscription_status = expired))
+        conn.execute(insert(models.TenantDB).values(name = "Gamma",plane_id = free,subscription_status = trial))
+        conn.execute(insert(models.TenantDB).values(name = "Delta 50%",plane_id = free,subscription_status = active))
