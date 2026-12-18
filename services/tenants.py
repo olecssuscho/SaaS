@@ -2,10 +2,10 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException,status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import and_, select, func
+from sqlalchemy import and_, select, func, update
 import models
 from depends import get_owner_admin_tenant
-from shemas import roles
+from schemas import roles
 import logging
 from sqlalchemy.exc import SQLAlchemyError,IntegrityError
 from fastapi_pagination.ext.sqlalchemy import apaginate
@@ -114,6 +114,12 @@ async def get_tenants_services(plan: str| None,status: str| None,search: str| No
 
 async def add_tenant_member_services(tenant_id:int,member:str,user:models.UserDB,db:AsyncSession):
     try:
+        u = await db.execute(select(models.UserDB).where(models.UserDB.email == member))
+        u_db = u.scalar_one_or_none()
+        if not u_db:
+            logger.warning(f"Someone {user.email} have tried to add member: {member}, but member does not exist")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not exist")
+    
         tenant = await db.execute(select(models.TenantDB).where(models.TenantDB.id == tenant_id))
         tenant_db = tenant.scalar_one_or_none()
         if not tenant_db:
@@ -123,13 +129,8 @@ async def add_tenant_member_services(tenant_id:int,member:str,user:models.UserDB
         #get role of user who add member
         await get_owner_admin_tenant(user,tenant_db.id,db)
 
-        u = await db.execute(select(models.UserDB).where(models.UserDB.email == member))
-        u_db = u.scalar_one_or_none()
-        if not u_db:
-            logger.warning(f"Someone {user.email} have tried to add member: {member}, but member does not exist")
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not exist")
-
-        m = await db.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.user_id == u_db.id, models.TenantMembershipDB.tenant_id == tenant_db.id))
+        m = await db.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.user_id == u_db.id, 
+                                                                     models.TenantMembershipDB.tenant_id == tenant_db.id))
         m_db = m.scalar_one_or_none()
         if m_db:
             logger.warning(f"Someone {user.email} have tried to add member: {u_db.email}, but member alredy was in tenant")
@@ -165,3 +166,44 @@ async def add_tenant_member_services(tenant_id:int,member:str,user:models.UserDB
         logger.exception(f"Something went wrong: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Internal server error")
 
+async def change_tenant_role_services(tenant_id:int,member_id:int,role:str,user:models.UserDB,db:AsyncSession):
+    try:
+        u = await db.execute(select(models.UserDB).where(models.UserDB.id == member_id))
+        u_db = u.scalar_one_or_none()
+        if not u_db:
+            logger.warning(f"Someone {user.email} have tried to add member: {member_id}, but member does not exist")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not exist")
+
+        tenant = await db.execute(select(models.TenantDB).where(models.TenantDB.id == tenant_id))
+        tenant_db = tenant.scalar_one_or_none()
+        if not tenant_db:
+            logger.warning(f"Someone {user.email} have tried to add member: {u_db.email} to a non existed tenant")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist")
+
+        #get role of user who add member
+        await get_owner_admin_tenant(user,tenant_db.id,db)
+
+        m = await db.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.user_id == u_db.id,
+                                                                      models.TenantMembershipDB.tenant_id == tenant_db.id))
+        m_db = m.scalar_one_or_none()
+        if not m_db:
+            logger.warning(f"Someone {user.email} have tried to add member: {u_db.email}, but user not in membeship")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Member alredy was in tenant")
+
+        email_response = u_db.email
+        tenant_id_response = tenant_db.id
+        old_role = m_db.tenant_role
+        m_db.tenant_role = role
+        member_id = u_db.id
+        new_role = m_db.tenant_role
+        logger.info(f"User {user.email} have updated member's role {old_role} to {new_role} related to tenant {tenant_db.id}")
+        await db.commit()
+        return JSONResponse(content={"Message":f"User {email_response} role was successfully updated to tenant {tenant_id_response}",
+                                     "User role":f"{new_role}"},
+                        status_code=status.HTTP_201_CREATED,
+                        media_type="application/json")
+    except (ValueError,SQLAlchemyError) as e:
+        await db.rollback()
+        logger.exception(f"Something went wrong: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Internal server error")
+    
