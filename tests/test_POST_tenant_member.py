@@ -16,7 +16,8 @@ def test_add_member_success(client,create_user):
 
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
 
     added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
                                headers={"Authorization":f"Bearer {create_user['owner_token']}"})
@@ -47,7 +48,8 @@ def test_token(client,create_user,token,expected_answer):
 
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
 
     added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
                                headers={"Authorization":f"Bearer {token}"})
@@ -65,7 +67,8 @@ def test_non_exist_user_return_404(client,create_user):
 
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
 
     added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"meme@test.com"},
                                headers={"Authorization":f"Bearer {create_user['owner_token']}"})
@@ -78,7 +81,8 @@ def test_add_role_condition(client,create_user):
 
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
 
     added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
                                headers={"Authorization":f"Bearer {create_user['owner_token']}"})
@@ -97,8 +101,9 @@ def test_admin_cannot_add_member_to_other_tenant(client,create_user):
     tenant_2_id = owner_org_2.json()["id"]
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_1_id).values(plane_id=2))
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_2_id).values(plane_id=2))
+        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_1_id).values(plane_id=pro_id))
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_2_id).values(plane_id=pro_id))
 
     added_member_1 = client.post(f"/tenant/{tenant_1_id}/members",json={"member_email":"member@test.com"},
                            headers={"Authorization":f"Bearer {create_user['owner_token']}"})
@@ -145,8 +150,9 @@ def test_member_of_one_tenant_does_not_exist_in_other(client,create_user):
     tenant_2_id = owner_org_2.json()["id"]
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_1_id).values(plane_id=2))
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_2_id).values(plane_id=2))
+        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_1_id).values(plane_id=pro_id))
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_2_id).values(plane_id=pro_id))
 
     added_member_1 = client.post(f"/tenant/{tenant_1_id}/members",json={"member_email":"member@test.com"},
                            headers={"Authorization":f"Bearer {create_user['owner_token']}"})
@@ -204,7 +210,8 @@ def test_member_exist(client,create_user):
     
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
 
     added_user = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
                                    headers={"Authorization":f"Bearer {create_user['owner_token']}"})
@@ -228,7 +235,8 @@ def test_add_member_concurrent(client, create_user):
     
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
 
     barrier = Barrier(2)
 
@@ -250,7 +258,8 @@ def test_add_exception(client,create_user):
 
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=2))
+        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
+        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
     
     with patch("services.tenants.AsyncSession.commit",side_effect=SQLAlchemyError(".")):
         added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
