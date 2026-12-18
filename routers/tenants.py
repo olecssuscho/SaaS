@@ -1,16 +1,17 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, Query
-from shemas.tenants import TenantFilters, TenantShema
-from shemas.users import UserMODELS
-from shemas.member import MemberMODELS
-from shemas.responses import UserTenantsRESPONSES
+from schemas.tenants import TenantFilters, TenantShema
+from schemas.users import UserMODELS
+from schemas.member import MemberMODELS, MemberRoleMODELS
+from schemas.responses import UserTenantsRESPONSES
 from depends import get_current_user, get_db
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi_pagination import Page
 from services.tenants import (
     register_tenant_services,
     get_tenants_services,
-    add_tenant_member_services)
+    add_tenant_member_services,
+    change_tenant_role_services)
 
 router = APIRouter(prefix="/tenant",tags=["Tenants"])
 
@@ -25,3 +26,7 @@ async def get_tenants(filters: Annotated[TenantFilters, Query()],user:UserMODELS
 @router.post("/{tenant_id}/members")
 async def add_tenant_member(tenant_id:int,member:MemberMODELS,user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
     return await add_tenant_member_services(tenant_id,member.member_email,user,db)
+
+@router.patch("/{tenant_id}/members/{member_id}")
+async def change_tenant_role(tenant_id:int,member_id:int,role:MemberRoleMODELS,user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
+    return await change_tenant_role_services(tenant_id,member_id,role,user,db)
