@@ -281,7 +281,7 @@ async def change_tenant_role_services(
                 f"Someone {user.email} have tried to add member: {member_id}, but user does not exist"
             )
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Member not exist"
+                status_code=status.HTTP_404_NOT_FOUND, detail="User not exist"
             )
 
         tenant = await db.execute(
