@@ -206,3 +206,108 @@ def test_patch_role_condition_work_correct(client, create_user):
     headers={"Authorization": f"Bearer {create_user['editor_token']}"},
     )
     assert not_added_member.status_code == 403
+
+def test_admin_cannot_patch_member_to_other_tenant(client, create_user):
+    owner_org_1 = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org_1"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert owner_org_1.status_code == 200
+    tenant_1_id = owner_org_1.json()["id"]
+    owner_org_2 = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org_2"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert owner_org_2.status_code == 200
+    tenant_2_id = owner_org_2.json()["id"]
+    # upgrade plan so the tenant can have more than one member
+    with sync_engine.begin() as conn:
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_1_id)
+            .values(plane_id=pro_id)
+        )
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_2_id)
+            .values(plane_id=pro_id)
+        )
+
+    added_member_1 = client.post(
+        f"/tenant/{tenant_1_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert added_member_1.status_code == 201
+
+    user_1 = added_member_1.json()["User id"]
+    # new member
+    client.post(
+        "/user/register",
+        json={
+            "email": "member2@test.com",
+            "password": "Mass#12345",
+            "fullname": "Member2",
+        },
+    )
+    member2 = client.post(
+        "/user/login", data={"username": "member2@test.com", "password": "Mass#12345"}
+    )
+    member2_token = member2.json()["access_token"]
+
+    added_member_2 = client.post(
+        f"/tenant/{tenant_2_id}/members",
+        json={"member_email": "member2@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert added_member_2.status_code == 201
+    user_2 = added_member_2.json()["User id"]
+
+    with sync_engine.begin() as conn:
+        conn.execute(
+            update(models.TenantMembershipDB)
+            .where(
+                models.TenantMembershipDB.tenant_id == tenant_1_id,
+                models.TenantMembershipDB.user_id == user_1,
+            )
+            .values(tenant_role="admin")
+        )
+        conn.execute(
+            update(models.TenantMembershipDB)
+            .where(
+                models.TenantMembershipDB.tenant_id == tenant_2_id,
+                models.TenantMembershipDB.user_id == user_2,
+            )
+            .values(tenant_role="admin")
+        )
+
+    not_patched_tenant_1 = client.patch(
+    f"/tenant/{tenant_1_id}/members/{user_1}",
+    json = {"role":"viewer"},
+    headers={"Authorization": f"Bearer {member2_token}"},
+    )
+    assert not_patched_tenant_1.status_code == 403
+    patched_tenant_3 = client.patch(
+        f"/tenant/{tenant_1_id}/members/{user_1}",
+        json = {"role":"viewer"},
+        headers={"Authorization": f"Bearer {create_user['member_token']}"},
+    )
+    assert patched_tenant_3.status_code == 200
+
+    not_patched_tenant_2 = client.patch(
+        f"/tenant/{tenant_2_id}/members/{user_2}",
+        json = {"role":"viewer"},
+        headers={"Authorization": f"Bearer {create_user['member_token']}"},
+    )
+    assert not_patched_tenant_2.status_code == 403
+    patched_tenant_4 = client.patch(
+        f"/tenant/{tenant_2_id}/members/{user_2}",
+        json = {"role":"viewer"},
+        headers={"Authorization": f"Bearer {member2_token}"},
+    )
+    assert patched_tenant_4.status_code == 200
