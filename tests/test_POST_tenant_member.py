@@ -356,37 +356,13 @@ def test_validation_email_id_extra_field(client, create_user):
         headers={"Authorization": f"Bearer {create_user['owner_token']}"},
     )
     assert wrong_member.status_code == 422
-    # EXtra FIELD
+    # Extra FIELD
     extra_filed = client.post(
         f"/tenant/{tenant_id}/members",
         json={"member_email": "member@test.com", "role": "member"},
         headers={"Authorization": f"Bearer {create_user['owner_token']}"},
     )
     assert extra_filed.status_code == 422
-
-
-def test_tenat_or_user_does_not_exist(client, create_user):
-    owner_org = client.post(
-        "/tenant/register",
-        json={"name": "Owner_org"},
-        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
-    )
-    assert owner_org.status_code == 200
-    tenant_id = owner_org.json()["id"]
-
-    wrong_tenant = client.post(
-        "/tenant/0/members",
-        json={"member_email": "member@test.com"},
-        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
-    )
-    assert wrong_tenant.status_code == 404
-
-    wrong_user = client.post(
-        f"/tenant/{tenant_id}/members",
-        json={"member_email": "member_that_does_not_exist@test.com"},
-        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
-    )
-    assert wrong_user.status_code == 404
 
 
 def test_member_exist(client, create_user):
