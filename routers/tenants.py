@@ -55,4 +55,4 @@ async def change_tenant_role(
     user: UserMODELS = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await change_tenant_role_services(tenant_id, member_id, role, user, db)
+    return await change_tenant_role_services(tenant_id, member_id, role.role, user, db)
