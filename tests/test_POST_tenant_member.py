@@ -342,6 +342,17 @@ def test_validation_email_id_extra_field(client, create_user):
     )
     assert owner_org.status_code == 200
     tenant_id = owner_org.json()["id"]
+    # upgrade plan so the tenant can have more than one member
+    with sync_engine.begin() as conn:
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_id)
+            .values(plane_id=pro_id)
+        )
+        
     # URL
     wrong_url = client.post(
         "/tenant/ass/members",
