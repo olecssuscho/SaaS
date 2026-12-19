@@ -9,162 +9,322 @@ from conftest import sync_engine
 import models
 from auth import create_access_token
 
-def test_add_member_success(client,create_user):
-    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+
+def test_add_member_success(client, create_user):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org.status_code == 200
     tenant_id = owner_org.json()["id"]
 
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_id)
+            .values(plane_id=pro_id)
+        )
 
-    added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
-                               headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    added_member = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert added_member.status_code == 201
 
-    user = client.get("/user/me",headers={"Authorization":f"Bearer {create_user['member_token']}"})
+    user = client.get(
+        "/user/me", headers={"Authorization": f"Bearer {create_user['member_token']}"}
+    )
     assert user.status_code == 200
     user_id = user.json()["id"]
 
     with sync_engine.begin() as conn:
-        members_tenant = conn.execute(select(models.TenantMembershipDB).where(and_(models.TenantMembershipDB.tenant_id == tenant_id,
-                                                                   models.TenantMembershipDB.user_id == user_id))).all()
+        members_tenant = conn.execute(
+            select(models.TenantMembershipDB).where(
+                and_(
+                    models.TenantMembershipDB.tenant_id == tenant_id,
+                    models.TenantMembershipDB.user_id == user_id,
+                )
+            )
+        ).all()
     assert len(members_tenant) == 1
     assert members_tenant[0].tenant_role == "member"
+
 
 @pytest.mark.parametrize(
     "token, expected_answer",
     [
-        ("",401),
-        ("ss",401),
-        (create_access_token({"email":"owner@test.com"},timedelta(-1)),401)
-    ]
+        ("", 401),
+        ("ss", 401),
+        (create_access_token({"email": "owner@test.com"}, timedelta(-1)), 401),
+    ],
 )
-def test_token(client,create_user,token,expected_answer):
-    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+def test_token(client, create_user, token, expected_answer):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org.status_code == 200
     tenant_id = owner_org.json()["id"]
 
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_id)
+            .values(plane_id=pro_id)
+        )
 
-    added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
-                               headers={"Authorization":f"Bearer {token}"})
+    added_member = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
     assert added_member.status_code == expected_answer
 
-def test_non_exist_tenant_return_404(client,create_user):
-    added_member = client.post("/tenant/0/members",json={"member_email":"member@test.com"},
-                               headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+
+def test_non_exist_tenant_return_404(client, create_user):
+    added_member = client.post(
+        "/tenant/0/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert added_member.status_code == 404
 
-def test_non_exist_user_return_404(client,create_user):
-    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+
+def test_non_exist_user_return_404(client, create_user):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org.status_code == 200
     tenant_id = owner_org.json()["id"]
 
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_id)
+            .values(plane_id=pro_id)
+        )
 
-    added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"meme@test.com"},
-                               headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    added_member = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "meme@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert added_member.status_code == 404
 
-def test_add_role_condition(client,create_user):
-    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+
+def test_add_role_condition(client, create_user):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org.status_code == 200
     tenant_id = owner_org.json()["id"]
 
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_id)
+            .values(plane_id=pro_id)
+        )
 
-    added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
-                               headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    added_member = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert added_member.status_code == 201
 
-    not_added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
-                               headers={"Authorization":f"Bearer {create_user['member_token']}"})
+    not_added_member = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['member_token']}"},
+    )
     assert not_added_member.status_code == 403
 
-def test_admin_cannot_add_member_to_other_tenant(client,create_user):
-    owner_org_1 = client.post("/tenant/register",json={"name":"Owner_org_1"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+
+def test_admin_cannot_add_member_to_other_tenant(client, create_user):
+    owner_org_1 = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org_1"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org_1.status_code == 200
     tenant_1_id = owner_org_1.json()["id"]
-    owner_org_2 = client.post("/tenant/register",json={"name":"Owner_org_2"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    owner_org_2 = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org_2"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org_2.status_code == 200
     tenant_2_id = owner_org_2.json()["id"]
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_1_id).values(plane_id=pro_id))
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_2_id).values(plane_id=pro_id))
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_1_id)
+            .values(plane_id=pro_id)
+        )
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_2_id)
+            .values(plane_id=pro_id)
+        )
 
-    added_member_1 = client.post(f"/tenant/{tenant_1_id}/members",json={"member_email":"member@test.com"},
-                           headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    added_member_1 = client.post(
+        f"/tenant/{tenant_1_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert added_member_1.status_code == 201
     user_1 = added_member_1.json()["User id"]
-    #new member 
-    client.post("/user/register", json={"email": "member2@test.com", "password": "Mass#12345", "fullname": "Member2"})
-    member2 = client.post("/user/login", data={"username": "member2@test.com", "password": "Mass#12345"})
+    # new member
+    client.post(
+        "/user/register",
+        json={
+            "email": "member2@test.com",
+            "password": "Mass#12345",
+            "fullname": "Member2",
+        },
+    )
+    member2 = client.post(
+        "/user/login", data={"username": "member2@test.com", "password": "Mass#12345"}
+    )
     member2_token = member2.json()["access_token"]
 
-    added_member_2 = client.post(f"/tenant/{tenant_2_id}/members",json={"member_email":"member2@test.com"},
-                           headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    added_member_2 = client.post(
+        f"/tenant/{tenant_2_id}/members",
+        json={"member_email": "member2@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert added_member_2.status_code == 201
     user_2 = added_member_2.json()["User id"]
 
     with sync_engine.begin() as conn:
-        conn.execute(update(models.TenantMembershipDB).where(models.TenantMembershipDB.tenant_id == tenant_1_id, 
-                                                            models.TenantMembershipDB.user_id == user_1)
-                                                            .values(tenant_role = "admin"))
-        conn.execute(update(models.TenantMembershipDB).where(models.TenantMembershipDB.tenant_id == tenant_2_id, 
-                                                            models.TenantMembershipDB.user_id == user_2)
-                                                            .values(tenant_role = "admin"))
+        conn.execute(
+            update(models.TenantMembershipDB)
+            .where(
+                models.TenantMembershipDB.tenant_id == tenant_1_id,
+                models.TenantMembershipDB.user_id == user_1,
+            )
+            .values(tenant_role="admin")
+        )
+        conn.execute(
+            update(models.TenantMembershipDB)
+            .where(
+                models.TenantMembershipDB.tenant_id == tenant_2_id,
+                models.TenantMembershipDB.user_id == user_2,
+            )
+            .values(tenant_role="admin")
+        )
 
-    not_added_tenant_1 = client.post(f"/tenant/{tenant_1_id}/members",json={"member_email":"editor@test.com"},
-                           headers={"Authorization":f"Bearer {member2_token}"})
+    not_added_tenant_1 = client.post(
+        f"/tenant/{tenant_1_id}/members",
+        json={"member_email": "editor@test.com"},
+        headers={"Authorization": f"Bearer {member2_token}"},
+    )
     assert not_added_tenant_1.status_code == 403
-    added_tenant_3 = client.post(f"/tenant/{tenant_1_id}/members",json={"member_email":"editor@test.com"},
-                               headers={"Authorization":f"Bearer {create_user['member_token']}"})
+    added_tenant_3 = client.post(
+        f"/tenant/{tenant_1_id}/members",
+        json={"member_email": "editor@test.com"},
+        headers={"Authorization": f"Bearer {create_user['member_token']}"},
+    )
     assert added_tenant_3.status_code == 201
 
-    not_added_tenant_2 = client.post(f"/tenant/{tenant_2_id}/members",json={"member_email":"editor@test.com"},
-                           headers={"Authorization":f"Bearer {create_user['member_token']}"})
+    not_added_tenant_2 = client.post(
+        f"/tenant/{tenant_2_id}/members",
+        json={"member_email": "editor@test.com"},
+        headers={"Authorization": f"Bearer {create_user['member_token']}"},
+    )
     assert not_added_tenant_2.status_code == 403
-    added_tenant_4 = client.post(f"/tenant/{tenant_2_id}/members",json={"member_email":"editor@test.com"},
-                                   headers={"Authorization":f"Bearer {member2_token}"})
+    added_tenant_4 = client.post(
+        f"/tenant/{tenant_2_id}/members",
+        json={"member_email": "editor@test.com"},
+        headers={"Authorization": f"Bearer {member2_token}"},
+    )
     assert added_tenant_4.status_code == 201
 
-def test_member_of_one_tenant_does_not_exist_in_other(client,create_user):
-    owner_org_1 = client.post("/tenant/register",json={"name":"Owner_org_1"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+
+def test_member_of_one_tenant_does_not_exist_in_other(client, create_user):
+    owner_org_1 = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org_1"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org_1.status_code == 200
     tenant_1_id = owner_org_1.json()["id"]
-    owner_org_2 = client.post("/tenant/register",json={"name":"Owner_org_2"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    owner_org_2 = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org_2"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org_2.status_code == 200
     tenant_2_id = owner_org_2.json()["id"]
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_1_id).values(plane_id=pro_id))
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_2_id).values(plane_id=pro_id))
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_1_id)
+            .values(plane_id=pro_id)
+        )
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_2_id)
+            .values(plane_id=pro_id)
+        )
 
-    added_member_1 = client.post(f"/tenant/{tenant_1_id}/members",json={"member_email":"member@test.com"},
-                           headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    added_member_1 = client.post(
+        f"/tenant/{tenant_1_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert added_member_1.status_code == 201
 
-    added_member_2 = client.post(f"/tenant/{tenant_2_id}/members",json={"member_email":"editor@test.com"},
-                           headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    added_member_2 = client.post(
+        f"/tenant/{tenant_2_id}/members",
+        json={"member_email": "editor@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert added_member_2.status_code == 201
 
     with sync_engine.begin() as conn:
-        users_of_tenant_1 = conn.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.tenant_id == tenant_1_id)).all()
-        users_of_tenant_2 = conn.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.tenant_id == tenant_2_id)).all()
+        users_of_tenant_1 = conn.execute(
+            select(models.TenantMembershipDB).where(
+                models.TenantMembershipDB.tenant_id == tenant_1_id
+            )
+        ).all()
+        users_of_tenant_2 = conn.execute(
+            select(models.TenantMembershipDB).where(
+                models.TenantMembershipDB.tenant_id == tenant_2_id
+            )
+        ).all()
 
     assert users_of_tenant_1 != users_of_tenant_2
     assert users_of_tenant_1[0].tenant_role == "owner"
@@ -173,95 +333,172 @@ def test_member_of_one_tenant_does_not_exist_in_other(client,create_user):
     assert users_of_tenant_2[1].tenant_role == "member"
     assert users_of_tenant_1[1].user_id != users_of_tenant_2[1].user_id
 
-def test_validation_email_id_extra_field(client,create_user):
-    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+
+def test_validation_email_id_extra_field(client, create_user):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org.status_code == 200
     tenant_id = owner_org.json()["id"]
     # URL
-    wrong_url = client.post("/tenant/ass/members",json={"member_email":"member@test.com"},
-                               headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    wrong_url = client.post(
+        "/tenant/ass/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert wrong_url.status_code == 422
-    #EMAIL
-    wrong_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"@test.com"},
-                                   headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    # EMAIL
+    wrong_member = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert wrong_member.status_code == 422
-    #EXtra FIELD
-    extra_filed = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com","role":"member"},
-                                       headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    # EXtra FIELD
+    extra_filed = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "member@test.com", "role": "member"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert extra_filed.status_code == 422
 
-def test_tenat_or_user_does_not_exist(client,create_user):
-    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+
+def test_tenat_or_user_does_not_exist(client, create_user):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org.status_code == 200
     tenant_id = owner_org.json()["id"]
 
-    wrong_tenant = client.post("/tenant/0/members",json={"member_email":"member@test.com"},
-                                   headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    wrong_tenant = client.post(
+        "/tenant/0/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert wrong_tenant.status_code == 404
 
-    wrong_user = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member_that_does_not_exist@test.com"},
-                                   headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    wrong_user = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "member_that_does_not_exist@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert wrong_user.status_code == 404
 
-def test_member_exist(client,create_user):
-    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+
+def test_member_exist(client, create_user):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org.status_code == 200
     tenant_id = owner_org.json()["id"]
-    
+
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_id)
+            .values(plane_id=pro_id)
+        )
 
-    added_user = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
-                                   headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    added_user = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert added_user.status_code == 201
 
-    existed_user = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
-                                       headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    existed_user = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert existed_user.status_code == 409
 
     with sync_engine.begin() as conn:
-        users_of_tenant = conn.execute(select(models.TenantMembershipDB).where(models.TenantMembershipDB.tenant_id == tenant_id)).all() 
+        users_of_tenant = conn.execute(
+            select(models.TenantMembershipDB).where(
+                models.TenantMembershipDB.tenant_id == tenant_id
+            )
+        ).all()
 
-    assert len(users_of_tenant) == 2 
+    assert len(users_of_tenant) == 2
     assert users_of_tenant[0].tenant_role == "owner"
     assert users_of_tenant[1].tenant_role == "member"
 
+
 def test_add_member_concurrent(client, create_user):
-    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org.status_code == 200
     tenant_id = owner_org.json()["id"]
-    
+
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_id)
+            .values(plane_id=pro_id)
+        )
 
     barrier = Barrier(2)
 
     def add_members():
         barrier.wait()
-        return client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+        return client.post(
+            f"/tenant/{tenant_id}/members",
+            json={"member_email": "member@test.com"},
+            headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+        )
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(add_members) for _ in range(2)]
         results = [f.result() for f in futures]
 
     c = sorted(r.status_code for r in results)
-    assert c == [201,409]
+    assert c == [201, 409]
 
-def test_add_exception(client,create_user):
-    owner_org = client.post("/tenant/register",json={"name":"Owner_org"},headers={"Authorization":f"Bearer {create_user['owner_token']}"})       
+
+def test_add_exception(client, create_user):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
     assert owner_org.status_code == 200
     tenant_id = owner_org.json()["id"]
 
     # upgrade plan so the tenant can have more than one member
     with sync_engine.begin() as conn:
-        pro_id = conn.execute(select(models.PlanDB.id).where(models.PlanDB.name == "Pro")).scalar_one()
-        conn.execute(update(models.TenantDB).where(models.TenantDB.id == tenant_id).values(plane_id=pro_id))
-    
-    with patch("services.tenants.AsyncSession.commit",side_effect=SQLAlchemyError(".")):
-        added_member = client.post(f"/tenant/{tenant_id}/members",json={"member_email":"member@test.com"},
-                                       headers={"Authorization":f"Bearer {create_user['owner_token']}"})
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_id)
+            .values(plane_id=pro_id)
+        )
+
+    with patch(
+        "services.tenants.AsyncSession.commit", side_effect=SQLAlchemyError(".")
+    ):
+        added_member = client.post(
+            f"/tenant/{tenant_id}/members",
+            json={"member_email": "member@test.com"},
+            headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+        )
     assert added_member.status_code == 500

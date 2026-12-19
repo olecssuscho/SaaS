@@ -11,22 +11,48 @@ from services.tenants import (
     register_tenant_services,
     get_tenants_services,
     add_tenant_member_services,
-    change_tenant_role_services)
+    change_tenant_role_services,
+)
 
-router = APIRouter(prefix="/tenant",tags=["Tenants"])
+router = APIRouter(prefix="/tenant", tags=["Tenants"])
+
 
 @router.post("/register")
-async def register_tenant(tenant:TenantShema,user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
-    return await register_tenant_services(tenant,user,db)
+async def register_tenant(
+    tenant: TenantShema,
+    user: UserMODELS = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await register_tenant_services(tenant, user, db)
+
 
 @router.get("/tenants", response_model=Page[UserTenantsRESPONSES])
-async def get_tenants(filters: Annotated[TenantFilters, Query()],user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
-    return await get_tenants_services(filters.plan,filters.status,filters.search,user,db)
+async def get_tenants(
+    filters: Annotated[TenantFilters, Query()],
+    user: UserMODELS = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_tenants_services(
+        filters.plan, filters.status, filters.search, user, db
+    )
+
 
 @router.post("/{tenant_id}/members")
-async def add_tenant_member(tenant_id:int,member:MemberMODELS,user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
-    return await add_tenant_member_services(tenant_id,member.member_email,user,db)
+async def add_tenant_member(
+    tenant_id: int,
+    member: MemberMODELS,
+    user: UserMODELS = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await add_tenant_member_services(tenant_id, member.member_email, user, db)
+
 
 @router.patch("/{tenant_id}/members/{member_id}")
-async def change_tenant_role(tenant_id:int,member_id:int,role:MemberRoleMODELS,user:UserMODELS = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
-    return await change_tenant_role_services(tenant_id,member_id,role,user,db)
+async def change_tenant_role(
+    tenant_id: int,
+    member_id: int,
+    role: MemberRoleMODELS,
+    user: UserMODELS = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await change_tenant_role_services(tenant_id, member_id, role, user, db)
