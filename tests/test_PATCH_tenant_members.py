@@ -311,3 +311,45 @@ def test_admin_cannot_patch_member_to_other_tenant(client, create_user):
         headers={"Authorization": f"Bearer {member2_token}"},
     )
     assert patched_tenant_4.status_code == 200
+
+def test_validation_role_extra_field(client, create_user):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert owner_org.status_code == 200
+    tenant_id = owner_org.json()["id"]
+    # upgrade plan so the tenant can have more than one member
+    with sync_engine.begin() as conn:
+        pro_id = conn.execute(
+            select(models.PlanDB.id).where(models.PlanDB.name == "Pro")
+        ).scalar_one()
+        conn.execute(
+            update(models.TenantDB)
+            .where(models.TenantDB.id == tenant_id)
+            .values(plane_id=pro_id)
+        )
+        
+    member = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert member.status_code == 201
+    member_id = member.json()["User id"]
+
+    # Extra FIELD
+    extra_filed = client.patch(
+    f"/tenant/{tenant_id}/members/{member_id}",
+    json = {"role":"viewer","email":"ss"},
+    headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert extra_filed.status_code == 422  
+    # Wrong ROLE
+    wrong_role = client.patch(
+    f"/tenant/{tenant_id}/members/{member_id}",
+    json = {"role":"ruler"},
+    headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert wrong_role.status_code == 422   
