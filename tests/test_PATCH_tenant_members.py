@@ -3,9 +3,10 @@ import pytest
 from auth import create_access_token
 from conftest import sync_engine
 import models
-from sqlalchemy import and_, delete, select,update
+from sqlalchemy import and_, delete, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from unittest.mock import patch
+
 
 def test_PATCH_member_success(client, create_user):
     owner_org = client.post(
@@ -38,10 +39,11 @@ def test_PATCH_member_success(client, create_user):
 
     patched_member = client.patch(
         f"/tenant/{tenant_id}/members/{member_id}",
-        json = {"role":"viewer"},
-        headers={"Authorization":f"Bearer {create_user['owner_token']}"}
+        json={"role": "viewer"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
     )
     assert patched_member.status_code == 200
+
 
 @pytest.mark.parametrize(
     "token, expected_answer",
@@ -80,9 +82,9 @@ def test_token(client, create_user, token, expected_answer):
 
     member_id = added_member.json()["User id"]
     patched_member = client.patch(
-    f"/tenant/{tenant_id}/members/{member_id}",
-    json = {"role":"viewer"},
-    headers={"Authorization":f"Bearer {token}"}
+        f"/tenant/{tenant_id}/members/{member_id}",
+        json={"role": "viewer"},
+        headers={"Authorization": f"Bearer {token}"},
     )
     assert patched_member.status_code == expected_answer
 
@@ -90,7 +92,7 @@ def test_token(client, create_user, token, expected_answer):
 def test_non_exist_tenant_return_404(client, create_user):
     added_member = client.patch(
         "/tenant/0/members/3",
-        json = {"role":"viewer"},
+        json={"role": "viewer"},
         headers={"Authorization": f"Bearer {create_user['owner_token']}"},
     )
     assert added_member.status_code == 404
@@ -124,12 +126,13 @@ def test_non_exist_user_return_404(client, create_user):
     assert added_member.status_code == 201
 
     added_member = client.patch(
-    f"/tenant/{tenant_id}/members/3",
-    json = {"role":"viewer"},
-    headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+        f"/tenant/{tenant_id}/members/3",
+        json={"role": "viewer"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
     )
     assert added_member.status_code == 404
     assert added_member.json()["detail"] == "User not exist"
+
 
 def test_non_exist_member_return_404(client, create_user):
     owner_org = client.post(
@@ -161,18 +164,22 @@ def test_non_exist_member_return_404(client, create_user):
 
     with sync_engine.begin() as conn:
         conn.execute(
-            delete(models.TenantMembershipDB)
-            .where(and_(models.TenantMembershipDB.tenant_id == tenant_id,
-                   models.TenantMembershipDB.user_id == member_id))
+            delete(models.TenantMembershipDB).where(
+                and_(
+                    models.TenantMembershipDB.tenant_id == tenant_id,
+                    models.TenantMembershipDB.user_id == member_id,
+                )
+            )
         )
 
     added_member = client.patch(
-    f"/tenant/{tenant_id}/members/{member_id}",
-    json = {"role":"viewer"},
-    headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+        f"/tenant/{tenant_id}/members/{member_id}",
+        json={"role": "viewer"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
     )
     assert added_member.status_code == 409
     assert added_member.json()["detail"] == "Member alredy was in tenant"
+
 
 def test_patch_role_condition_work_correct(client, create_user):
     owner_org = client.post(
@@ -203,11 +210,12 @@ def test_patch_role_condition_work_correct(client, create_user):
     member_id = added_member.json()["User id"]
 
     not_added_member = client.patch(
-    f"/tenant/{tenant_id}/members/{member_id}",
-    json = {"role":"viewer"},
-    headers={"Authorization": f"Bearer {create_user['editor_token']}"},
+        f"/tenant/{tenant_id}/members/{member_id}",
+        json={"role": "viewer"},
+        headers={"Authorization": f"Bearer {create_user['editor_token']}"},
     )
     assert not_added_member.status_code == 403
+
 
 def test_admin_cannot_patch_member_to_other_tenant(client, create_user):
     owner_org_1 = client.post(
@@ -289,30 +297,31 @@ def test_admin_cannot_patch_member_to_other_tenant(client, create_user):
         )
 
     not_patched_tenant_1 = client.patch(
-    f"/tenant/{tenant_1_id}/members/{user_1}",
-    json = {"role":"viewer"},
-    headers={"Authorization": f"Bearer {member2_token}"},
+        f"/tenant/{tenant_1_id}/members/{user_1}",
+        json={"role": "viewer"},
+        headers={"Authorization": f"Bearer {member2_token}"},
     )
     assert not_patched_tenant_1.status_code == 403
     patched_tenant_3 = client.patch(
         f"/tenant/{tenant_1_id}/members/{user_1}",
-        json = {"role":"viewer"},
+        json={"role": "viewer"},
         headers={"Authorization": f"Bearer {create_user['member_token']}"},
     )
     assert patched_tenant_3.status_code == 200
 
     not_patched_tenant_2 = client.patch(
         f"/tenant/{tenant_2_id}/members/{user_2}",
-        json = {"role":"viewer"},
+        json={"role": "viewer"},
         headers={"Authorization": f"Bearer {create_user['member_token']}"},
     )
     assert not_patched_tenant_2.status_code == 403
     patched_tenant_4 = client.patch(
         f"/tenant/{tenant_2_id}/members/{user_2}",
-        json = {"role":"viewer"},
+        json={"role": "viewer"},
         headers={"Authorization": f"Bearer {member2_token}"},
     )
     assert patched_tenant_4.status_code == 200
+
 
 def test_validation_role_extra_field(client, create_user):
     owner_org = client.post(
@@ -343,18 +352,19 @@ def test_validation_role_extra_field(client, create_user):
 
     # Extra FIELD
     extra_filed = client.patch(
-    f"/tenant/{tenant_id}/members/{member_id}",
-    json = {"role":"viewer","email":"ss"},
-    headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+        f"/tenant/{tenant_id}/members/{member_id}",
+        json={"role": "viewer", "email": "ss"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
     )
-    assert extra_filed.status_code == 422  
+    assert extra_filed.status_code == 422
     # Wrong ROLE
     wrong_role = client.patch(
-    f"/tenant/{tenant_id}/members/{member_id}",
-    json = {"role":"ruler"},
-    headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+        f"/tenant/{tenant_id}/members/{member_id}",
+        json={"role": "ruler"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
     )
-    assert wrong_role.status_code == 422   
+    assert wrong_role.status_code == 422
+
 
 def test_patch_exception(client, create_user):
     owner_org = client.post(
@@ -388,7 +398,7 @@ def test_patch_exception(client, create_user):
     ):
         patched_tenant = client.patch(
             f"/tenant/{tenant_id}/members/{member_id}",
-            json = {"role":"viewer"},
+            json={"role": "viewer"},
             headers={"Authorization": f"Bearer {create_user['owner_token']}"},
-            )
+        )
     assert patched_tenant.status_code == 500
