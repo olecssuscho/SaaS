@@ -125,13 +125,13 @@ def test_non_exist_user_return_404(client, create_user):
     )
     assert added_member.status_code == 201
 
-    added_member = client.patch(
+    patched_member = client.patch(
         f"/tenant/{tenant_id}/members/3",
         json={"role": "viewer"},
         headers={"Authorization": f"Bearer {create_user['owner_token']}"},
     )
-    assert added_member.status_code == 404
-    assert added_member.json()["detail"] == "User not exist"
+    assert patched_member.status_code == 404
+    assert patched_member.json()["detail"] == "User not exist"
 
 
 def test_non_exist_member_return_404(client, create_user):
@@ -172,13 +172,13 @@ def test_non_exist_member_return_404(client, create_user):
             )
         )
 
-    added_member = client.patch(
+    patched_member = client.patch(
         f"/tenant/{tenant_id}/members/{member_id}",
         json={"role": "viewer"},
         headers={"Authorization": f"Bearer {create_user['owner_token']}"},
     )
-    assert added_member.status_code == 409
-    assert added_member.json()["detail"] == "Member alredy was in tenant"
+    assert patched_member.status_code == 409
+    assert patched_member.json()["detail"] == "Member alredy was in tenant"
 
 
 def test_patch_role_condition_work_correct(client, create_user):
@@ -278,6 +278,40 @@ def test_admin_cannot_patch_member_to_other_tenant(client, create_user):
     assert added_member_2.status_code == 201
     user_2 = added_member_2.json()["User id"]
 
+    # Targest for patch
+    client.post(
+        "/user/register",
+        json={
+            "email": "target1@test.com",
+            "password": "Mass#12345",
+            "fullname": "Member2",
+        },
+    )
+    client.post(
+        "/user/register",
+        json={
+            "email": "target2@test.com",
+            "password": "Mass#12345",
+            "fullname": "Member2",
+        },
+    )
+
+    target_1 = client.post(
+        f"/tenant/{tenant_1_id}/members",
+        json={"member_email": "target1@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert target_1.status_code == 201
+    target_1_id = target_1.json()["User id"]
+
+    target_2 = client.post(
+        f"/tenant/{tenant_2_id}/members",
+        json={"member_email": "target2@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert target_2.status_code == 201
+    target_2_id = target_2.json()["User id"]
+
     with sync_engine.begin() as conn:
         conn.execute(
             update(models.TenantMembershipDB)
@@ -297,26 +331,26 @@ def test_admin_cannot_patch_member_to_other_tenant(client, create_user):
         )
 
     not_patched_tenant_1 = client.patch(
-        f"/tenant/{tenant_1_id}/members/{user_1}",
+        f"/tenant/{tenant_1_id}/members/{target_1_id}",
         json={"role": "viewer"},
         headers={"Authorization": f"Bearer {member2_token}"},
     )
     assert not_patched_tenant_1.status_code == 403
     patched_tenant_3 = client.patch(
-        f"/tenant/{tenant_1_id}/members/{user_1}",
+        f"/tenant/{tenant_1_id}/members/{target_1_id}",
         json={"role": "viewer"},
         headers={"Authorization": f"Bearer {create_user['member_token']}"},
     )
     assert patched_tenant_3.status_code == 200
 
     not_patched_tenant_2 = client.patch(
-        f"/tenant/{tenant_2_id}/members/{user_2}",
+        f"/tenant/{tenant_2_id}/members/{target_2_id}",
         json={"role": "viewer"},
         headers={"Authorization": f"Bearer {create_user['member_token']}"},
     )
     assert not_patched_tenant_2.status_code == 403
     patched_tenant_4 = client.patch(
-        f"/tenant/{tenant_2_id}/members/{user_2}",
+        f"/tenant/{tenant_2_id}/members/{target_2_id}",
         json={"role": "viewer"},
         headers={"Authorization": f"Bearer {member2_token}"},
     )
@@ -402,3 +436,27 @@ def test_patch_exception(client, create_user):
             headers={"Authorization": f"Bearer {create_user['owner_token']}"},
         )
     assert patched_tenant.status_code == 500
+
+
+def test_forbidden_changing_your_own_role(client, create_user):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Owner_org"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert owner_org.status_code == 200
+    tenant_id = owner_org.json()["id"]
+
+    user = client.get(
+        "/user/me", headers={"Authorization": f"Bearer {create_user['owner_token']}"}
+    )
+
+    member_id = user.json()["id"]
+
+    patched_member = client.patch(
+        f"/tenant/{tenant_id}/members/{member_id}",
+        json={"role": "viewer"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert patched_member.status_code == 403
+    assert patched_member.json()["detail"] == "You cannot change your role"
