@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import and_, select, func, update
+from sqlalchemy import and_, delete, select, func
 import models
 from depends import get_owner_admin_tenant
 from schemas import roles
@@ -285,11 +285,10 @@ async def change_tenant_role_services(
             )
 
         if u_db.id == user.id:
-            logger.warning(
-                f"Someone {user.email} have tried to change his role"
-            )
+            logger.warning(f"Someone {user.email} have tried to change his role")
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN, detail="You cannot change your role"
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot change your role",
             )
 
         tenant = await db.execute(
@@ -341,6 +340,86 @@ async def change_tenant_role_services(
             status_code=status.HTTP_200_OK,
             media_type="application/json",
         )
+    except (ValueError, SQLAlchemyError) as e:
+        await db.rollback()
+        logger.exception(f"Something went wrong: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error",
+        )
+
+
+async def delete_tenant_member_services(
+    tenant_id: int, member_id: int, user: models.UserDB, db: AsyncSession
+):
+    try:
+        u = await db.execute(select(models.UserDB).where(models.UserDB.id == member_id))
+        u_db = u.scalar_one_or_none()
+        if not u_db:
+            logger.warning(
+                f"Someone {user.email} have tried to delete {member_id} but it does not exist"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="User not exist"
+            )
+
+        if u_db.id == user.id:
+            logger.warning(f"Someone {user.email} have tried to delete yourself")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot delete yourself",
+            )
+
+        tenant = await db.execute(
+            select(models.TenantDB).where(models.TenantDB.id == tenant_id)
+        )
+        tenant_db = tenant.scalar_one_or_none()
+        if not tenant_db:
+            logger.warning(
+                f"Someone {user.email} have tried to delete {member_id} but tenant: {tenant_id} was not exist"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist"
+            )
+
+        # get role of user who add member
+        await get_owner_admin_tenant(user, tenant_db.id, db)
+
+        m = await db.execute(
+            select(models.TenantMembershipDB).where(
+                models.TenantMembershipDB.user_id == u_db.id,
+                models.TenantMembershipDB.tenant_id == tenant_db.id,
+            )
+        )
+        m_db = m.scalar_one_or_none()
+        if not m_db:
+            logger.warning(
+                f"Someone {user.email} have tried to delete {member_id} but user was not in membership"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Member was not in tenant",
+            )
+
+        if m_db.tenant_role == roles.TenantRole.owner:
+            logger.warning(
+                f"Someone {user.email} have tried to delete {member_id} but user role was {roles.TenantRole.owner}"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Change role first",
+            )
+
+        member_email = u_db.email
+
+        logger.info(f"User {member_email} have been deleted by {user.email}")
+        await db.execute(
+            delete(models.TenantMembershipDB).where(
+                models.TenantMembershipDB.id == m_db.id
+            )
+        )
+        await db.commit()
+        return Response(content="")
     except (ValueError, SQLAlchemyError) as e:
         await db.rollback()
         logger.exception(f"Something went wrong: {e}")
