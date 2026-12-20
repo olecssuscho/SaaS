@@ -278,10 +278,18 @@ async def change_tenant_role_services(
         u_db = u.scalar_one_or_none()
         if not u_db:
             logger.warning(
-                f"Someone {user.email} have tried to add member: {member_id}, but user does not exist"
+                f"Someone {user.email} have tried to change role of {member_id} but it does not exist"
             )
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="User not exist"
+            )
+
+        if u_db.id == user.id:
+            logger.warning(
+                f"Someone {user.email} have tried to change his role"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="You cannot change your role"
             )
 
         tenant = await db.execute(
@@ -290,7 +298,7 @@ async def change_tenant_role_services(
         tenant_db = tenant.scalar_one_or_none()
         if not tenant_db:
             logger.warning(
-                f"Someone {user.email} have tried to add member: {u_db.email} to a non existed tenant"
+                f"Someone {user.email} have tried change role of {u_db.email} but tenant: {tenant_id} was not exist"
             )
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist"
@@ -308,7 +316,7 @@ async def change_tenant_role_services(
         m_db = m.scalar_one_or_none()
         if not m_db:
             logger.warning(
-                f"Someone {user.email} have tried to add member: {u_db.email}, but user not in membeship"
+                f"Someone {user.email} have tried change role of {u_db.email} but user was not in membership"
             )
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
