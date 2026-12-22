@@ -3,13 +3,14 @@ from fastapi import APIRouter, Depends, Query
 from schemas.tenants import TenantFilters, TenantShema
 from schemas.users import UserMODELS
 from schemas.member import MemberMODELS, MemberRoleMODELS
-from schemas.responses import UserTenantsRESPONSES
+from schemas.responses import UserTenantsRESPONSES, TenantMemberRESPONSE
 from depends import get_current_user, get_db
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi_pagination import Page
 from services.tenants import (
     register_tenant_services,
     get_tenants_services,
+    get_tenant_members_services,
     add_tenant_member_services,
     change_tenant_role_services,
     delete_tenant_member_services
@@ -36,6 +37,14 @@ async def get_tenants(
     return await get_tenants_services(
         filters.plan, filters.status, filters.search, user, db
     )
+
+
+@router.get("/members", response_model=Page[TenantMemberRESPONSE])
+async def get_tenants_member(
+    user: UserMODELS = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_tenant_members_services(user, db)
 
 
 @router.post("/{tenant_id}/members")
