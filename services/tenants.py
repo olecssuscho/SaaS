@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 from sqlalchemy import and_, delete, select, func
 import models
 from depends import get_owner_admin_tenant
@@ -168,6 +169,27 @@ async def get_tenants_services(
     logger.info(f"Someone: {user.email} have tried to get tenants")
     return await apaginate(db, stmt)
 
+async def get_tenant_members_services(
+    user: models.UserDB, db: AsyncSession
+):
+    my_tm = aliased(models.TenantMembershipDB)
+
+    my_tenants = select(my_tm.tenant_id).where(my_tm.user_id == user.id)
+    
+    stmt = (select(models.TenantMembershipDB.id,
+                  models.TenantMembershipDB.tenant_id,
+                  models.TenantMembershipDB.user_id,
+                  models.TenantMembershipDB.tenant_role,
+                  func.count()
+                  .over(partition_by = models.TenantMembershipDB.tenant_id)
+                  .label("count_of_members"),
+                )
+                .where(models.TenantMembershipDB.tenant_id.in_(my_tenants))
+                .order_by(models.TenantMembershipDB.id)       
+            )
+
+    logger.info(f"Someone: {user.email} have tried to get tenants members")
+    return await apaginate(db, stmt)
 
 async def add_tenant_member_services(
     tenant_id: int, member: str, user: models.UserDB, db: AsyncSession
