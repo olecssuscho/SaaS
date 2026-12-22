@@ -449,3 +449,67 @@ async def delete_tenant_member_services(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error",
         )
+
+
+async def delete_tenant_member_me_services(
+    tenant_id: int,
+    user: models.UserDB,
+    db: AsyncSession,
+):
+    try:
+        tenant = await db.execute(
+            select(models.TenantDB).where(models.TenantDB.id == tenant_id)
+        )
+        tenant_db = tenant.scalar_one_or_none()
+        if not tenant_db:
+            logger.warning(
+                f"Someone {user.email} have tried to logout from {tenant_id} but tenant was not exist"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist"
+            )
+
+        m = await db.execute(
+            select(models.TenantMembershipDB).where(
+                models.TenantMembershipDB.user_id == user.id,
+                models.TenantMembershipDB.tenant_id == tenant_db.id,
+            )
+        )
+        m_db = m.scalar_one_or_none()
+        if not m_db:
+            logger.warning(
+                f"Someone {user.email} have tried to logout yourself but user was not in membership"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Member was not in tenant",
+            )
+
+        if m_db.tenant_role == roles.TenantRole.owner:
+            logger.warning(
+                f"Someone {user.email} have tried to logout yourself but user role was {roles.TenantRole.owner}"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Change role first",
+            )
+
+        member_email = user.email
+
+        logger.info(f"User {member_email} have logouted by himself")
+        await db.execute(
+            delete(models.TenantMembershipDB).where(
+                models.TenantMembershipDB.id == m_db.id
+            )
+        )
+        await db.commit()
+        return Response(content="")
+    except (ValueError, SQLAlchemyError) as e:
+        await db.rollback()
+        logger.exception(f"Something went wrong: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error",
+        )
+
+
