@@ -23,3 +23,13 @@ class UserTenantsRESPONSES(BaseModel):
     status: str
     current_period_end: datetime | None
     role: TenantRole
+
+
+class TenantMemberRESPONSE(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    tenant_id: int
+    user_id: int
+    tenant_role: str
+    count_of_members : int
