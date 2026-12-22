@@ -13,7 +13,8 @@ from services.tenants import (
     get_tenant_members_services,
     add_tenant_member_services,
     change_tenant_role_services,
-    delete_tenant_member_services
+    delete_tenant_member_services,
+    delete_tenant_member_me_services
 )
 
 router = APIRouter(prefix="/tenant", tags=["Tenants"])
@@ -75,3 +76,12 @@ async def delete_tenant_member(
     db: AsyncSession = Depends(get_db),
 ):
     return await delete_tenant_member_services(tenant_id, member_id, user, db)
+
+
+@router.delete("/{tenant_id}/user/me")
+async def delete_tenant_member(
+    tenant_id: int,
+    user: UserMODELS = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await delete_tenant_member_me_services(tenant_id, user, db)
