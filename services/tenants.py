@@ -25,6 +25,7 @@ async def create_link(session: AsyncSession, tenant_id: int, url: str, user_id :
         except IntegrityError:
             continue
         await session.commit()
+        await session.refresh(link)
         return link
     raise RuntimeError("Could not generate a unique code")
 
