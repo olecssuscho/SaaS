@@ -18,6 +18,7 @@ from services.tenants import (
     delete_tenant_member_me_services,
     add_link_services,
     get_all_links_services,
+    get_link_services,
 )
 
 router = APIRouter(prefix="/tenant", tags=["Tenants"])
@@ -110,4 +111,16 @@ async def get_all_links(
 ):
     return await get_all_links_services(
         filters.created_by, filters.url, tenant_id, user, db
+    )
+
+
+@router.get("/{tenant_id}/link/{id}", response_model=LinkRESPONSES)
+async def get_link(
+    tenant_id: int,
+    id: int,
+    user: UserMODELS = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_link_services(
+        tenant_id, id, user, db
     )

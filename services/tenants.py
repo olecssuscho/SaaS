@@ -637,3 +637,52 @@ async def get_all_links_services(
 
     logger.info(f"Someone: {user.email} have tried to get links")
     return await apaginate(db, stmt)
+
+async def get_link_services(
+        tenant_id : int,
+        id : int,
+        user: models.UserDB,
+        db: AsyncSession,
+    ):
+        tenant = await db.execute(
+            select(models.TenantDB).where(models.TenantDB.id == tenant_id)
+        )
+        tenant_db = tenant.scalar_one_or_none()
+        if not tenant_db:
+            logger.warning(
+                f"Someone {user.email} have tried to get link from {tenant_id} but tenant was not exist"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist"
+            )
+        
+        m = await db.execute(
+            select(models.TenantMembershipDB).where(
+                models.TenantMembershipDB.user_id == user.id,
+                models.TenantMembershipDB.tenant_id == tenant_db.id,
+            )
+        )
+        m_db = m.scalar_one_or_none()
+        if not m_db:
+            logger.warning(
+                f"Someone {user.email} have tried to get link but user was not in membership"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Member was not in tenant",
+            )
+        
+        link = await db.execute(
+            select(models.LinkBD).where(models.LinkBD.id == id)
+        )
+        link_db = link.scalar_one_or_none()
+        if not link_db:
+            logger.warning(
+                f"Someone {user.email} have tried to get link from {tenant_id} but link was not exist"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Link not exist"
+            )
+    
+        logger.info(f"Someone: {user.email} have tried to get link")
+        return link_db
