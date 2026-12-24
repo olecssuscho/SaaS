@@ -56,6 +56,25 @@ def test_add_member_success(client, create_user):
     assert members_tenant[0].tenant_role == "member"
 
 
+def test_add_member_membership_limit(client, create_user):
+    owner_org = client.post(
+        "/tenant/register",
+        json={"name": "Full_membership"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert owner_org.status_code == 200
+    tenant_id = owner_org.json()["id"]
+
+    response = client.post(
+        f"/tenant/{tenant_id}/members",
+        json={"member_email": "member@test.com"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Membership was alredy full"
+
+
 @pytest.mark.parametrize(
     "token, expected_answer",
     [
@@ -315,23 +334,31 @@ def test_member_of_one_tenant_does_not_exist_in_other(client, create_user):
     assert added_member_2.status_code == 201
 
     with sync_engine.begin() as conn:
-        users_of_tenant_1 = conn.execute(
+        users = conn.execute(
+            select(models.UserDB.id, models.UserDB.email)
+        ).all()
+        memberships_1 = conn.execute(
             select(models.TenantMembershipDB).where(
                 models.TenantMembershipDB.tenant_id == tenant_1_id
             )
         ).all()
-        users_of_tenant_2 = conn.execute(
+        memberships_2 = conn.execute(
             select(models.TenantMembershipDB).where(
                 models.TenantMembershipDB.tenant_id == tenant_2_id
             )
         ).all()
 
-    assert users_of_tenant_1 != users_of_tenant_2
-    assert users_of_tenant_1[0].tenant_role == "owner"
-    assert users_of_tenant_2[0].tenant_role == "owner"
-    assert users_of_tenant_1[1].tenant_role == "member"
-    assert users_of_tenant_2[1].tenant_role == "member"
-    assert users_of_tenant_1[1].user_id != users_of_tenant_2[1].user_id
+    user_ids = {email: user_id for user_id, email in users}
+    roles_1 = {membership.user_id: membership.tenant_role for membership in memberships_1}
+    roles_2 = {membership.user_id: membership.tenant_role for membership in memberships_2}
+
+    assert roles_1 != roles_2
+    assert roles_1[user_ids["owner@test.com"]] == "owner"
+    assert roles_2[user_ids["owner@test.com"]] == "owner"
+    assert roles_1[user_ids["member@test.com"]] == "member"
+    assert roles_2[user_ids["editor@test.com"]] == "member"
+    assert user_ids["member@test.com"] not in roles_2
+    assert user_ids["editor@test.com"] not in roles_1
 
 
 def test_validation_email_id_extra_field(client, create_user):
