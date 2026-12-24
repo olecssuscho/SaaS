@@ -15,7 +15,7 @@ class LinkBD(Base):
     )
     original_url: Mapped[str] = mapped_column(nullable=False)
     is_active: Mapped[bool] = mapped_column(nullable=False, default=False)
-    expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
+    expires_at: Mapped[datetime|None] = mapped_column(
+        DateTime(timezone=True), default=None, nullable=True
     )
     created_by: Mapped[int] = mapped_column(ForeignKey("Users.id", ondelete="SET NULL"))
