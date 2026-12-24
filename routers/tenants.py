@@ -4,7 +4,7 @@ from schemas.tenants import TenantFilters, TenantShema
 from schemas.users import UserMODELS
 from schemas.member import MemberMODELS, MemberRoleMODELS
 from schemas.responses import UserTenantsRESPONSES, TenantMemberRESPONSE, LinkRESPONSES
-from schemas.link import LinkSCHEMA
+from schemas.link import LinkSCHEMA,LinkFilters
 from depends import get_current_user, get_db
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi_pagination import Page
@@ -16,7 +16,8 @@ from services.tenants import (
     change_tenant_role_services,
     delete_tenant_member_services,
     delete_tenant_member_me_services,
-    add_link_services
+    add_link_services,
+    get_all_links_services,
 )
 
 router = APIRouter(prefix="/tenant", tags=["Tenants"])
@@ -70,6 +71,7 @@ async def change_tenant_role(
 ):
     return await change_tenant_role_services(tenant_id, member_id, role.role, user, db)
 
+
 @router.delete("/{tenant_id}/members/{member_id}")
 async def delete_tenant_member(
     tenant_id: int,
@@ -94,6 +96,18 @@ async def add_link(
     link: LinkSCHEMA,
     tenant_id: int,
     user: UserMODELS = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)    
+    db: AsyncSession = Depends(get_db),
 ):
-    return await add_link_services(link.url,tenant_id, user, db)
+    return await add_link_services(link.url, tenant_id, user, db)
+
+
+@router.get("/{tenant_id}/link", response_model=Page[LinkRESPONSES])
+async def get_all_links(
+    filters: Annotated[LinkFilters, Query()],
+    tenant_id: int,
+    user: UserMODELS = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await get_all_links_services(
+        filters.created_by, filters.url, tenant_id, user, db
+    )

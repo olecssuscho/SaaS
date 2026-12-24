@@ -569,7 +569,8 @@ async def add_link_services(
                         "Message": f"User {member_email} successfully added link",
                         "id": link.id,
                         "tenant_id": link.tenant_id,
-                        "original_url": link.original_url                        
+                        "original_url": link.original_url,
+                        "created_by": link.created_by                           
                     },
                     status_code=status.HTTP_201_CREATED,
                     media_type="application/json",
@@ -581,3 +582,57 @@ async def add_link_services(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error",
         )
+
+
+async def get_all_links_services(
+    created_by: int | None,
+    url: str | None,
+    tenant_id : int,
+    user: models.UserDB,
+    db: AsyncSession,
+):
+    tenant = await db.execute(
+        select(models.TenantDB).where(models.TenantDB.id == tenant_id)
+    )
+    tenant_db = tenant.scalar_one_or_none()
+    if not tenant_db:
+        logger.warning(
+            f"Someone {user.email} have tried to get all links from {tenant_id} but tenant was not exist"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist"
+        )
+    m = await db.execute(
+        select(models.TenantMembershipDB).where(
+            models.TenantMembershipDB.user_id == user.id,
+            models.TenantMembershipDB.tenant_id == tenant_db.id,
+        )
+    )
+    m_db = m.scalar_one_or_none()
+    if not m_db:
+        logger.warning(
+            f"Someone {user.email} have tried to get all links but user was not in membership"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Member was not in tenant",
+        )
+    
+    stmt = (
+        select(
+            models.LinkBD.id,
+            models.LinkBD.tenant_id,
+            models.LinkBD.original_url,
+            models.LinkBD.created_by,
+        )
+        .where(models.LinkBD.tenant_id == tenant_id)
+        .order_by(models.LinkBD.id)
+    )
+    if created_by is not None:
+        stmt = stmt.where(models.LinkBD.created_by == created_by)
+    if url is not None:
+        escaped = url.replace("\\", "\\\\").replace("_", "\\_").replace("%", "\\%")
+        stmt = stmt.where(models.LinkBD.original_url.ilike(f"%{escaped}%", escape="\\"))
+
+    logger.info(f"Someone: {user.email} have tried to get links")
+    return await apaginate(db, stmt)
