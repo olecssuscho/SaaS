@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 import pytest
 from sqlalchemy import insert, select
 from unittest.mock import patch
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from conftest import sync_engine
 import models
 
@@ -141,6 +141,20 @@ def test_exception(client, create_user):
     assert len(members) == 0
 
 
+def test_register_integrity_error(client, create_user):
+    with patch(
+        "services.tenants.AsyncSession.commit",
+        side_effect=IntegrityError("statement", {}, Exception("duplicate")),
+    ):
+        tenant = client.post(
+            "/tenant/register",
+            json={"name": "Integrity tenant"},
+            headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+        )
+
+    assert tenant.status_code == 409
+
+
 def test_get_response_401(client):
     tenant = client.get("/tenant/tenants", headers={"Authorization": f"Bearer ss"})
     assert tenant.status_code == 401
@@ -154,6 +168,42 @@ def test_get_empty_list(client, create_user):
     assert tenant.status_code == 200
 
     assert len(tenant.json()["items"]) == 0
+
+
+def test_get_tenants_filter_plan_and_status(client, create_user):
+    tenant = client.post(
+        "/tenant/register",
+        json={"name": "Filtered tenant"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert tenant.status_code == 200
+
+    res = client.get(
+        "/tenant/tenants",
+        params={"plan": "Free", "status": "active"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+
+    assert res.status_code == 200
+    assert [item["name"] for item in res.json()["items"]] == ["Filtered tenant"]
+
+
+def test_get_tenant_members(client, create_user):
+    tenant = client.post(
+        "/tenant/register",
+        json={"name": "Members tenant"},
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+    assert tenant.status_code == 200
+
+    res = client.get(
+        "/tenant/members",
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["total"] == 1
+    assert res.json()["items"][0]["tenant_id"] == tenant.json()["id"]
 
 
 def test_get_user_see_all_tenants(client, create_user):
