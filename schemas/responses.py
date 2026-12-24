@@ -33,3 +33,11 @@ class TenantMemberRESPONSE(BaseModel):
     user_id: int
     tenant_role: str
     count_of_members : int
+
+
+class LinkRESPONSES(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
+    id: int
+    tenant_id: int
+    original_url : str
