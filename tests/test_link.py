@@ -1,8 +1,10 @@
 import asyncio
 from datetime import datetime, timezone
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import insert, select
+from sqlalchemy.exc import SQLAlchemyError
 
 import models
 from conftest import Async_Session, sync_engine
@@ -33,6 +35,22 @@ def test_add_link_success(client, create_user):
     assert body["tenant_id"] == tenant_id
     assert body["original_url"] == "https://example.com/path"
     assert body["created_by"] > 0
+
+
+def test_add_link_database_error(client, create_user):
+    tenant_id = register_tenant(client, create_user["owner_token"])
+
+    with patch(
+        "services.tenants.create_link",
+        side_effect=SQLAlchemyError("database error"),
+    ):
+        response = client.post(
+            f"/tenant/{tenant_id}/link",
+            json={"url": "https://example.com/error"},
+            headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+        )
+
+    assert response.status_code == 500
 
 
 def test_get_all_links_success(client, create_user):
@@ -204,6 +222,38 @@ def test_get_links_viewer_member(client, create_user):
     )
 
     assert response.status_code == 200
+
+
+def test_get_all_links_nonexistent_tenant(client, create_user):
+    response = client.get(
+        "/tenant/0/link",
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Tenant not exist"
+
+
+def test_get_link_nonexistent_tenant(client, create_user):
+    response = client.get(
+        "/tenant/0/link/0",
+        headers={"Authorization": f"Bearer {create_user['owner_token']}"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Tenant not exist"
+
+
+def test_get_link_non_member(client, create_user):
+    tenant_id = register_tenant(client, create_user["owner_token"])
+
+    response = client.get(
+        f"/tenant/{tenant_id}/link/0",
+        headers={"Authorization": f"Bearer {create_user['editor_token']}"},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Member was not in tenant"
 
 
 def test_get_link_router_success(client, create_user):
