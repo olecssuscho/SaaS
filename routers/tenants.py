@@ -3,7 +3,8 @@ from fastapi import APIRouter, Depends, Query
 from schemas.tenants import TenantFilters, TenantShema
 from schemas.users import UserMODELS
 from schemas.member import MemberMODELS, MemberRoleMODELS
-from schemas.responses import UserTenantsRESPONSES, TenantMemberRESPONSE
+from schemas.responses import UserTenantsRESPONSES, TenantMemberRESPONSE, LinkRESPONSES
+from schemas.link import LinkSCHEMA
 from depends import get_current_user, get_db
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi_pagination import Page
@@ -14,7 +15,8 @@ from services.tenants import (
     add_tenant_member_services,
     change_tenant_role_services,
     delete_tenant_member_services,
-    delete_tenant_member_me_services
+    delete_tenant_member_me_services,
+    add_link_services
 )
 
 router = APIRouter(prefix="/tenant", tags=["Tenants"])
@@ -85,3 +87,13 @@ async def delete_tenant_member(
     db: AsyncSession = Depends(get_db),
 ):
     return await delete_tenant_member_me_services(tenant_id, user, db)
+
+
+@router.post("/{tenant_id}/link", response_model=LinkRESPONSES)
+async def add_link(
+    link: LinkSCHEMA,
+    tenant_id: int,
+    user: UserMODELS = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)    
+):
+    return await add_link_services(link.url,tenant_id, user, db)

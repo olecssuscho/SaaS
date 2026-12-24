@@ -10,25 +10,28 @@ from schemas import roles
 import logging
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 from fastapi_pagination.ext.sqlalchemy import apaginate
+import secrets
 
 logger = logging.getLogger(__name__)
+ALLOWED_ROLES = [roles.TenantRole.admin,roles.TenantRole.member,roles.TenantRole.owner]
 
+async def create_link(session: AsyncSession, tenant_id: int, url: str, user_id : int) -> models.LinkBD:
+    for _ in range(5):
+        code = secrets.token_urlsafe(8)
+        link = models.LinkBD(tenant_id = tenant_id,code = code,original_url = url, is_active = True, created_by = user_id,expires_at = None) 
+        try:
+            async with session.begin_nested():
+                session.add(link)
+        except IntegrityError:
+            continue
+        await session.commit()
+        return link
+    raise RuntimeError("Could not generate a unique code")
 
 def calc_period_end(plan: models.PlanDB, now: datetime):
     if plan.period_days is None:
         return None
     return now + timedelta(days=plan.period_days)
-
-
-async def member_of_tenant(user: models.UserDB, db: AsyncSession):
-    result = await db.execute(
-        select(models.TenantMembershipDB).where(
-            models.TenantMembershipDB.user_id == user.id
-        )
-    )
-    member = result.scalars()
-    return member
-
 
 async def find_plan(db: AsyncSession, name: str = "Free"):
     result = await db.execute(
@@ -513,3 +516,68 @@ async def delete_tenant_member_me_services(
         )
 
 
+async def add_link_services(
+    link: models.LinkBD,
+    tenant_id: int,
+    user: models.UserDB,
+    db: AsyncSession,
+):
+    try:
+        tenant = await db.execute(
+            select(models.TenantDB).where(models.TenantDB.id == tenant_id)
+        )
+        tenant_db = tenant.scalar_one_or_none()
+        if not tenant_db:
+            logger.warning(
+                f"Someone {user.email} have tried to logout from {tenant_id} but tenant was not exist"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist"
+            )
+
+        m = await db.execute(
+            select(models.TenantMembershipDB).where(
+                models.TenantMembershipDB.user_id == user.id,
+                models.TenantMembershipDB.tenant_id == tenant_db.id,
+            )
+        )
+        m_db = m.scalar_one_or_none()
+        if not m_db:
+            logger.warning(
+                f"Someone {user.email} have tried to add link but user was not in membership"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Member was not in tenant",
+            )
+
+        if m_db.tenant_role not in ALLOWED_ROLES:
+            logger.warning(
+                f"Someone {user.email} have tried to add link but his role {m_db.tenant_role} too low"
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not allowed",
+            )
+
+        member_email = user.email
+
+        link = await create_link(db,tenant_id,str(link),user.id)
+        logger.info(f"User {member_email} have added link")
+        return JSONResponse(
+                    content={
+                        "Message": f"User {member_email} successfully added link",
+                        "id": link.id,
+                        "tenant_id": link.tenant_id,
+                        "original_url": link.original_url                        
+                    },
+                    status_code=status.HTTP_201_CREATED,
+                    media_type="application/json",
+                )
+    except (ValueError, SQLAlchemyError) as e:
+        await db.rollback()
+        logger.exception(f"Something went wrong: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error",
+        )
