@@ -16,3 +16,11 @@ class LinkSCHEMA(BaseModel):
         if not v.host not in HOST_URL:
             raise ValueError("Password must start either http or https")
         return v
+
+
+class LinkFilters(BaseModel):
+
+    created_by: int | None = None
+    url: str | None = Field(
+        default=None, max_length=50
+    )  # partial search for name e.t.c.
