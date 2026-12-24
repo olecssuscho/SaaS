@@ -37,7 +37,8 @@ class TenantMemberRESPONSE(BaseModel):
 
 class LinkRESPONSES(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    
+
     id: int
     tenant_id: int
-    original_url : str
+    original_url: str
+    created_by: int
