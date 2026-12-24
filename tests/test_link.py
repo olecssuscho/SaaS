@@ -1,10 +1,12 @@
+import asyncio
 from datetime import datetime, timezone
 
 import pytest
 from sqlalchemy import insert, select
 
 import models
-from conftest import sync_engine
+from conftest import Async_Session, sync_engine
+from services.tenants import get_link_services
 
 
 def register_tenant(client, token, name="Links tenant"):
@@ -202,3 +204,71 @@ def test_get_links_viewer_member(client, create_user):
     )
 
     assert response.status_code == 200
+
+
+def test_get_link_router_success(client, create_user):
+    tenant_id = register_tenant(client, create_user["owner_token"])
+    headers = {"Authorization": f"Bearer {create_user['owner_token']}"}
+    created = client.post(
+        f"/tenant/{tenant_id}/link",
+        json={"url": "https://example.com/single"},
+        headers=headers,
+    )
+    link_id = created.json()["id"]
+
+    response = client.get(f"/tenant/{tenant_id}/link/{link_id}", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["id"] == link_id
+    assert response.json()["tenant_id"] == tenant_id
+    assert response.json()["original_url"] == "https://example.com/single"
+
+
+def test_get_link_router_rejects_link_from_other_tenant(client, create_user):
+    first_tenant_id = register_tenant(
+        client, create_user["owner_token"], name="First links tenant"
+    )
+    second_tenant_id = register_tenant(
+        client, create_user["owner_token"], name="Second links tenant"
+    )
+    headers = {"Authorization": f"Bearer {create_user['owner_token']}"}
+    created = client.post(
+        f"/tenant/{first_tenant_id}/link",
+        json={"url": "https://example.com/other-tenant"},
+        headers=headers,
+    )
+    link_id = created.json()["id"]
+
+    response = client.get(
+        f"/tenant/{second_tenant_id}/link/{link_id}",
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_get_link_service_success(client, create_user):
+    tenant_id = register_tenant(client, create_user["owner_token"])
+    headers = {"Authorization": f"Bearer {create_user['owner_token']}"}
+    created = client.post(
+        f"/tenant/{tenant_id}/link",
+        json={"url": "https://example.com/service"},
+        headers=headers,
+    )
+    link_id = created.json()["id"]
+
+    async def exercise_service():
+        async with Async_Session() as db:
+            user = (
+                await db.execute(
+                    select(models.UserDB).where(
+                        models.UserDB.email == "owner@test.com"
+                    )
+                )
+            ).scalar_one()
+            link = await get_link_services(tenant_id, link_id, user, db)
+            assert link.id == link_id
+            assert link.tenant_id == tenant_id
+            assert link.original_url == "https://example.com/service"
+
+    asyncio.run(exercise_service())
