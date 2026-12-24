@@ -18,7 +18,7 @@ TEST_DATABASE_URL_SYNC = (
 )
 
 async_engine = create_async_engine(TEST_DATABASE_URL_ASYNC, poolclass=NullPool)
-Async_Session = async_sessionmaker(async_engine)
+Async_Session = async_sessionmaker(async_engine,expire_on_commit=False)
 
 sync_engine = create_engine(TEST_DATABASE_URL_SYNC)
 
