@@ -13,12 +13,26 @@ from fastapi_pagination.ext.sqlalchemy import apaginate
 import secrets
 
 logger = logging.getLogger(__name__)
-ALLOWED_ROLES = [roles.TenantRole.admin,roles.TenantRole.member,roles.TenantRole.owner]
+ALLOWED_ROLES = [
+    roles.TenantRole.admin,
+    roles.TenantRole.member,
+    roles.TenantRole.owner,
+]
 
-async def create_link(session: AsyncSession, tenant_id: int, url: str, user_id : int) -> models.LinkBD:
+
+async def create_link(
+    session: AsyncSession, tenant_id: int, url: str, user_id: int
+) -> models.LinkBD:
     for _ in range(5):
         code = secrets.token_urlsafe(8)
-        link = models.LinkBD(tenant_id = tenant_id,code = code,original_url = url, is_active = True, created_by = user_id,expires_at = None) 
+        link = models.LinkBD(
+            tenant_id=tenant_id,
+            code=code,
+            original_url=url,
+            is_active=True,
+            created_by=user_id,
+            expires_at=None,
+        )
         try:
             async with session.begin_nested():
                 session.add(link)
@@ -29,10 +43,12 @@ async def create_link(session: AsyncSession, tenant_id: int, url: str, user_id :
         return link
     raise RuntimeError("Could not generate a unique code")
 
+
 def calc_period_end(plan: models.PlanDB, now: datetime):
     if plan.period_days is None:
         return None
     return now + timedelta(days=plan.period_days)
+
 
 async def find_plan(db: AsyncSession, name: str = "Free"):
     result = await db.execute(
@@ -173,27 +189,29 @@ async def get_tenants_services(
     logger.info(f"Someone: {user.email} have tried to get tenants")
     return await apaginate(db, stmt)
 
-async def get_tenant_members_services(
-    user: models.UserDB, db: AsyncSession
-):
+
+async def get_tenant_members_services(user: models.UserDB, db: AsyncSession):
     my_tm = aliased(models.TenantMembershipDB)
 
     my_tenants = select(my_tm.tenant_id).where(my_tm.user_id == user.id)
-    
-    stmt = (select(models.TenantMembershipDB.id,
-                  models.TenantMembershipDB.tenant_id,
-                  models.TenantMembershipDB.user_id,
-                  models.TenantMembershipDB.tenant_role,
-                  func.count()
-                  .over(partition_by = models.TenantMembershipDB.tenant_id)
-                  .label("count_of_members"),
-                )
-                .where(models.TenantMembershipDB.tenant_id.in_(my_tenants))
-                .order_by(models.TenantMembershipDB.id)       
-            )
+
+    stmt = (
+        select(
+            models.TenantMembershipDB.id,
+            models.TenantMembershipDB.tenant_id,
+            models.TenantMembershipDB.user_id,
+            models.TenantMembershipDB.tenant_role,
+            func.count()
+            .over(partition_by=models.TenantMembershipDB.tenant_id)
+            .label("count_of_members"),
+        )
+        .where(models.TenantMembershipDB.tenant_id.in_(my_tenants))
+        .order_by(models.TenantMembershipDB.id)
+    )
 
     logger.info(f"Someone: {user.email} have tried to get tenants members")
     return await apaginate(db, stmt)
+
 
 async def add_tenant_member_services(
     tenant_id: int, member: str, user: models.UserDB, db: AsyncSession
@@ -563,19 +581,19 @@ async def add_link_services(
 
         member_email = user.email
 
-        link = await create_link(db,tenant_id,str(link),user.id)
+        link = await create_link(db, tenant_id, str(link), user.id)
         logger.info(f"User {member_email} have added link")
         return JSONResponse(
-                    content={
-                        "Message": f"User {member_email} successfully added link",
-                        "id": link.id,
-                        "tenant_id": link.tenant_id,
-                        "original_url": link.original_url,
-                        "created_by": link.created_by                           
-                    },
-                    status_code=status.HTTP_201_CREATED,
-                    media_type="application/json",
-                )
+            content={
+                "Message": f"User {member_email} successfully added link",
+                "id": link.id,
+                "tenant_id": link.tenant_id,
+                "original_url": link.original_url,
+                "created_by": link.created_by,
+            },
+            status_code=status.HTTP_201_CREATED,
+            media_type="application/json",
+        )
     except (ValueError, SQLAlchemyError) as e:
         await db.rollback()
         logger.exception(f"Something went wrong: {e}")
@@ -588,7 +606,7 @@ async def add_link_services(
 async def get_all_links_services(
     created_by: int | None,
     url: str | None,
-    tenant_id : int,
+    tenant_id: int,
     user: models.UserDB,
     db: AsyncSession,
 ):
@@ -618,7 +636,7 @@ async def get_all_links_services(
             status_code=status.HTTP_409_CONFLICT,
             detail="Member was not in tenant",
         )
-    
+
     stmt = (
         select(
             models.LinkBD.id,
@@ -638,51 +656,55 @@ async def get_all_links_services(
     logger.info(f"Someone: {user.email} have tried to get links")
     return await apaginate(db, stmt)
 
+
 async def get_link_services(
-        tenant_id : int,
-        id : int,
-        user: models.UserDB,
-        db: AsyncSession,
-    ):
-        tenant = await db.execute(
-            select(models.TenantDB).where(models.TenantDB.id == tenant_id)
+    tenant_id: int,
+    id: int,
+    user: models.UserDB,
+    db: AsyncSession,
+):
+    tenant = await db.execute(
+        select(models.TenantDB).where(models.TenantDB.id == tenant_id)
+    )
+    tenant_db = tenant.scalar_one_or_none()
+    if not tenant_db:
+        logger.warning(
+            f"Someone {user.email} have tried to get link from {tenant_id} but tenant was not exist"
         )
-        tenant_db = tenant.scalar_one_or_none()
-        if not tenant_db:
-            logger.warning(
-                f"Someone {user.email} have tried to get link from {tenant_id} but tenant was not exist"
-            )
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist"
-            )
-        
-        m = await db.execute(
-            select(models.TenantMembershipDB).where(
-                models.TenantMembershipDB.user_id == user.id,
-                models.TenantMembershipDB.tenant_id == tenant_db.id,
-            )
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not exist"
         )
-        m_db = m.scalar_one_or_none()
-        if not m_db:
-            logger.warning(
-                f"Someone {user.email} have tried to get link but user was not in membership"
-            )
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Member was not in tenant",
-            )
-        
-        link = await db.execute(
-            select(models.LinkBD).where(models.LinkBD.id == id)
+
+    m = await db.execute(
+        select(models.TenantMembershipDB).where(
+            models.TenantMembershipDB.user_id == user.id,
+            models.TenantMembershipDB.tenant_id == tenant_db.id,
         )
-        link_db = link.scalar_one_or_none()
-        if not link_db:
-            logger.warning(
-                f"Someone {user.email} have tried to get link from {tenant_id} but link was not exist"
-            )
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Link not exist"
-            )
-    
-        logger.info(f"Someone: {user.email} have tried to get link")
-        return link_db
+    )
+    m_db = m.scalar_one_or_none()
+    if not m_db:
+        logger.warning(
+            f"Someone {user.email} have tried to get link but user was not in membership"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Member was not in tenant",
+        )
+
+    link = await db.execute(
+        select(models.LinkBD).where(
+            models.LinkBD.id == id,
+            models.LinkBD.tenant_id == tenant_id,
+        )
+    )
+    link_db = link.scalar_one_or_none()
+    if not link_db:
+        logger.warning(
+            f"Someone {user.email} have tried to get link from {tenant_id} but link was not exist"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Link not exist"
+        )
+
+    logger.info(f"Someone: {user.email} have tried to get link")
+    return link_db
